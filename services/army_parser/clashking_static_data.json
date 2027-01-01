@@ -1723,6 +1723,13 @@
       "name": "Portal Pendant",
       "rarity": "Epic",
       "hero": "Minion Prince"
+    },
+    {
+      "_id": 90000063,
+      "id": 63,
+      "name": "Blizzard Axe",
+      "rarity": "Legendary",
+      "hero": "Barbarian King"
     }
   ]
 }

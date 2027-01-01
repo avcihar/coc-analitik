@@ -102,7 +102,7 @@ const PET_BY_ID: Record<number, string> = {
   17: "Greedy Raven",
 };
 
-const EQUIPMENT_BY_ID: Record<number, { name: string; rarity: "Common" | "Epic" }> = {
+const EQUIPMENT_BY_ID: Record<number, { name: string; rarity: "Common" | "Epic" | "Legendary" }> = {
   0: { name: "Barbarian Puppet", rarity: "Common" },
   1: { name: "Rage Vial", rarity: "Common" },
   2: { name: "Archer Puppet", rarity: "Common" },
@@ -146,6 +146,7 @@ const EQUIPMENT_BY_ID: Record<number, { name: string; rarity: "Common" | "Epic" 
   59: { name: "Electro Fangs", rarity: "Epic" },
   60: { name: "Revenge Deck", rarity: "Epic" },
   61: { name: "Portal Pendant", rarity: "Epic" },
+  63: { name: "Blizzard Axe", rarity: "Legendary" },
 };
 
 const TROOP_BY_ID: Record<

@@ -809,38 +809,82 @@ export default function OreCalculatorView({
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <label className="ui-well p-2.5 flex flex-col gap-1">
+              <div className="ui-well p-2.5 flex flex-col gap-1.5">
                 <span className="text-[11px] font-bold text-[var(--ui-text-muted)]">
                   {isTr ? "Aylık Savaş" : "Monthly Wars"} (0–{MAX_CW_WARS_MONTHLY})
                 </span>
-                <input
-                  type="number"
-                  min={0}
-                  max={MAX_CW_WARS_MONTHLY}
-                  value={monthlyCwCount}
-                  onChange={(e) => {
-                    const next = Math.max(0, Math.min(MAX_CW_WARS_MONTHLY, Number(e.target.value) || 0));
-                    setMonthlyCwCount(next);
-                    if (cwWinCount > next) setCwWinCount(next);
-                  }}
-                  className="bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none"
-                />
-              </label>
-              <label className="ui-well p-2.5 flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={MAX_CW_WARS_MONTHLY}
+                    value={monthlyCwCount}
+                    onChange={(e) => {
+                      const next = Math.max(0, Math.min(MAX_CW_WARS_MONTHLY, Number(e.target.value) || 0));
+                      setMonthlyCwCount(next);
+                      if (cwWinCount > next) setCwWinCount(next);
+                    }}
+                    className="w-12 bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none"
+                  />
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={isTr ? "Aylık savaşı azalt" : "Decrease monthly wars"}
+                      onClick={() => {
+                        const next = Math.max(0, monthlyCwCount - 1);
+                        setMonthlyCwCount(next);
+                        if (cwWinCount > next) setCwWinCount(next);
+                      }}
+                      className="w-6 h-6 rounded border border-[var(--ui-panel-border)] bg-[var(--game-dark-box-dark)] hover:border-[var(--ui-text-gold)] text-xs font-extrabold text-[var(--ui-text-main)] leading-none flex items-center justify-center transition-colors"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={isTr ? "Aylık savaşı artır" : "Increase monthly wars"}
+                      onClick={() => setMonthlyCwCount(Math.min(MAX_CW_WARS_MONTHLY, monthlyCwCount + 1))}
+                      className="w-6 h-6 rounded border border-[var(--ui-panel-border)] bg-[var(--game-dark-box-dark)] hover:border-[var(--ui-text-gold)] text-xs font-extrabold text-[var(--ui-text-main)] leading-none flex items-center justify-center transition-colors"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div className="ui-well p-2.5 flex flex-col gap-1.5">
                 <span className="text-[11px] font-bold text-[var(--ui-text-muted)]">
                   {isTr ? "Savaş Galibiyeti" : "CW Wins"} (0–{monthlyCwCount})
                 </span>
-                <input
-                  type="number"
-                  min={0}
-                  max={monthlyCwCount}
-                  value={cwWinCount}
-                  onChange={(e) =>
-                    setCwWinCount(Math.max(0, Math.min(monthlyCwCount, Number(e.target.value) || 0)))
-                  }
-                  className="bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none"
-                />
-              </label>
+                <div className="flex items-center justify-between gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={monthlyCwCount}
+                    value={cwWinCount}
+                    onChange={(e) =>
+                      setCwWinCount(Math.max(0, Math.min(monthlyCwCount, Number(e.target.value) || 0)))
+                    }
+                    className="w-12 bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none"
+                  />
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={isTr ? "Galibiyeti azalt" : "Decrease CW wins"}
+                      onClick={() => setCwWinCount(Math.max(0, cwWinCount - 1))}
+                      className="w-6 h-6 rounded border border-[var(--ui-panel-border)] bg-[var(--game-dark-box-dark)] hover:border-[var(--ui-text-gold)] text-xs font-extrabold text-[var(--ui-text-main)] leading-none flex items-center justify-center transition-colors"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={isTr ? "Galibiyeti artır" : "Increase CW wins"}
+                      onClick={() => setCwWinCount(Math.min(monthlyCwCount, cwWinCount + 1))}
+                      className="w-6 h-6 rounded border border-[var(--ui-panel-border)] bg-[var(--game-dark-box-dark)] hover:border-[var(--ui-text-gold)] text-xs font-extrabold text-[var(--ui-text-main)] leading-none flex items-center justify-center transition-colors"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -852,10 +896,18 @@ export default function OreCalculatorView({
                 />
               </div>
               {participatesCwl && (
-                <label className="ui-well px-3 py-1.5 flex items-center gap-2 shrink-0">
+                <div className="ui-well px-2.5 py-1 flex items-center gap-2 shrink-0">
                   <span className="text-xs font-bold text-[var(--ui-text-muted)]">
                     {isTr ? "Galibiyet:" : "Wins:"}
                   </span>
+                  <button
+                    type="button"
+                    aria-label={isTr ? "CWL galibiyetini azalt" : "Decrease CWL wins"}
+                    onClick={() => setCwlWinCount(Math.max(0, cwlWinCount - 1))}
+                    className="w-6 h-6 rounded border border-[var(--ui-panel-border)] bg-[var(--game-dark-box-dark)] hover:border-[var(--ui-text-gold)] text-xs font-extrabold text-[var(--ui-text-main)] leading-none flex items-center justify-center transition-colors"
+                  >
+                    −
+                  </button>
                   <input
                     type="number"
                     min={0}
@@ -864,9 +916,17 @@ export default function OreCalculatorView({
                     onChange={(e) =>
                       setCwlWinCount(Math.max(0, Math.min(CWL_WAR_COUNT, Number(e.target.value) || 0)))
                     }
-                    className="w-10 bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums text-center focus:outline-none"
+                    className="w-6 bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums text-center focus:outline-none"
                   />
-                </label>
+                  <button
+                    type="button"
+                    aria-label={isTr ? "CWL galibiyetini artır" : "Increase CWL wins"}
+                    onClick={() => setCwlWinCount(Math.min(CWL_WAR_COUNT, cwlWinCount + 1))}
+                    className="w-6 h-6 rounded border border-[var(--ui-panel-border)] bg-[var(--game-dark-box-dark)] hover:border-[var(--ui-text-gold)] text-xs font-extrabold text-[var(--ui-text-main)] leading-none flex items-center justify-center transition-colors"
+                  >
+                    +
+                  </button>
+                </div>
               )}
             </div>
 
