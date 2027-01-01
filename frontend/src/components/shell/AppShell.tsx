@@ -6,7 +6,7 @@ import MobileNav from "./MobileNav";
 import { GameWindow } from "@/components/game";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { useLanguage } from "@/lib/i18n";
-import { Flame, Sun, Moon } from "lucide-react";
+import { Flame } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -25,7 +25,7 @@ export interface AppShellProps {
  * AppShell: Master In-Game Layout Shell
  * - Full-bleed background.webp with warm dark espresso evening scrim or sunlit parchment scrim
  * - Desktop: flush top tab strip with canonical wood window (variant="wood") or bare container (variant="bare")
- * - Mobile: accessible top header (brand + TR|EN toggle + theme toggle) and fixed bottom MobileNav
+ * - Mobile: accessible top header (brand + TR|EN toggle) and fixed bottom MobileNav
  */
 export default function AppShell({
   activeTab,
@@ -33,7 +33,7 @@ export default function AppShell({
   variant,
   children,
 }: AppShellProps) {
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const { locale, toggleLocale, t } = useLanguage();
   const isDark = theme === "dark";
 
@@ -144,22 +144,6 @@ export default function AppShell({
             >
               EN
             </span>
-          </button>
-
-          {/* Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className={cn(
-              "min-w-[44px] min-h-[44px] rounded-xl border inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D98A2B]",
-              isDark
-                ? "bg-[#241911]/95 hover:bg-[#342318] border-[#5A3A28] text-[#F8C12C]"
-                : "bg-[#EFE7D8] hover:bg-[#E4D5BF] border-[#B8A487] text-[#4A2E1E]"
-            )}
-            title={isDark ? t.nav.switchToLight : t.nav.switchToDark}
-            aria-label={t.nav.toggleTheme}
-          >
-            {isDark ? <Sun size={18} /> : <Moon size={18} />}
           </button>
         </div>
       </header>

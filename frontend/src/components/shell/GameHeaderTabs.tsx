@@ -8,8 +8,6 @@ import {
   Swords,
   Sparkles,
   PenTool,
-  Sun,
-  Moon,
   Flame,
   type LucideIcon,
 } from "lucide-react";
@@ -54,7 +52,7 @@ export default function GameHeaderTabs({
   variant = "cream",
   className,
 }: GameHeaderTabsProps) {
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const { locale, toggleLocale, t } = useLanguage();
   const isDark = theme === "dark";
 
@@ -197,21 +195,6 @@ export default function GameHeaderTabs({
           >
             EN
           </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className={cn(
-            "w-9 h-9 rounded-xl border-2 transition-all shadow-md cursor-pointer flex items-center justify-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D98A2B]",
-            isDark
-              ? "bg-[#241911]/95 hover:bg-[#342318] border-[#5A3A28] text-[#F8C12C] hover:text-[#FFEB75]"
-              : "bg-[#F6F1E7]/95 hover:bg-[#EFE7D8] border-[#B8A487] text-[#4A2E1E] hover:text-[#2A2018]"
-          )}
-          title={isDark ? t.nav.switchToLight : t.nav.switchToDark}
-          aria-label={t.nav.toggleTheme}
-        >
-          {isDark ? <Sun size={17} /> : <Moon size={17} />}
         </button>
       </div>
     </div>

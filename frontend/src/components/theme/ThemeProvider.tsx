@@ -21,10 +21,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("coc-theme") as Theme | null;
-    const initial = saved === "light" ? "light" : "dark";
-    setThemeState(initial);
-    applyThemeClass(initial);
+    localStorage.removeItem("coc-theme");
+    setThemeState("dark");
+    applyThemeClass("dark");
     setMounted(true);
   }, []);
 
