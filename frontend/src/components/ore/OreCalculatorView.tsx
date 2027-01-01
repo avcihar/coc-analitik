@@ -441,6 +441,7 @@ export default function OreCalculatorView({
       level: number;
       targetLevel: number;
       isEpic: boolean;
+      isLegendary: boolean;
       shiny: number;
       glowy: number;
       starry: number;
@@ -449,8 +450,13 @@ export default function OreCalculatorView({
     for (const eq of eqSource) {
       const rarity = detectEquipmentRarity(eq.maxLevel);
       if (!rarity) continue;
+      const isLegendary = rarity === "Legendary";
       const isEpic = rarity === "Epic";
-      const capForTh = isEpic ? currentThMeta.epicMax : currentThMeta.commonMax;
+      const capForTh = isLegendary
+        ? Math.min(33, currentThMeta.epicMax + 6)
+        : isEpic
+        ? currentThMeta.epicMax
+        : currentThMeta.commonMax;
       const d = computeEquipmentUpgradeCost(rarity, eq.level, capForTh);
 
       totalShiny += d.shiny;
@@ -462,6 +468,7 @@ export default function OreCalculatorView({
         level: eq.level,
         targetLevel: capForTh,
         isEpic,
+        isLegendary,
         shiny: d.shiny,
         glowy: d.glowy,
         starry: d.starry,
@@ -1727,7 +1734,9 @@ export default function OreCalculatorView({
                       key={item.name}
                       className={cn(
                         "ui-well p-3 flex flex-col justify-between gap-2.5",
-                        item.isEpic && "border-[var(--ui-text-gold)]"
+                        item.isLegendary
+                          ? "border-sky-400"
+                          : item.isEpic && "border-[var(--ui-text-gold)]"
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1735,7 +1744,7 @@ export default function OreCalculatorView({
                           <UnitIcon
                             name={item.name}
                             size="xs"
-                            isEpic={item.isEpic}
+                            isEpic={item.isEpic || item.isLegendary}
                           />
                           <div className="min-w-0">
                             <div className="text-xs sm:text-sm font-bold text-[var(--ui-text-main)] truncate">
@@ -1744,12 +1753,18 @@ export default function OreCalculatorView({
                             <span
                               className={cn(
                                 "inline-block text-[11px] font-semibold px-1.5 py-0.5 mt-0.5",
-                                item.isEpic
+                                item.isLegendary
+                                  ? "bg-sky-500/20 text-sky-300 border border-sky-400/40 rounded"
+                                  : item.isEpic
                                   ? ORE_STYLES.starry.pillClass
                                   : ORE_STYLES.shiny.pillClass
                               )}
                             >
-                              {item.isEpic
+                              {item.isLegendary
+                                ? isTr
+                                  ? "Efsanevi"
+                                  : "Legendary"
+                                : item.isEpic
                                 ? t.ore.epicRarity
                                 : t.ore.commonRarity}
                             </span>
@@ -1761,6 +1776,8 @@ export default function OreCalculatorView({
                             "ui-pill text-xs font-bold px-2 py-0.5 shrink-0 tabular-nums",
                             isItemMaxed
                               ? "text-[var(--ui-text-green)]"
+                              : item.isLegendary
+                              ? "text-sky-300"
                               : item.isEpic
                               ? "text-amber-400"
                               : "text-[var(--ui-text-muted)]"
@@ -1773,7 +1790,7 @@ export default function OreCalculatorView({
                       <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-[var(--ui-panel-border)] flex-wrap">
                         <OreBadge type="shiny" amount={item.shiny} />
                         <OreBadge type="glowy" amount={item.glowy} />
-                        {item.isEpic ? (
+                        {item.isEpic || item.isLegendary ? (
                           <OreBadge type="starry" amount={item.starry} />
                         ) : (
                           <span className="text-xs font-semibold text-[var(--ui-text-muted)] px-1.5 tabular-nums">

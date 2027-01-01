@@ -545,8 +545,9 @@ def _extract_heroes_and_equipment(
         hero_owner, known_rarity = EQUIPMENT_TO_HERO_AND_RARITY.get(
             eq_name.lower(), ("", "")
         )
-        max_lvl = int(eq.get("maxLevel", 27 if known_rarity == "Epic" else 18))
-        rarity = known_rarity or ("Epic" if max_lvl > 18 else "Common")
+        default_max = 33 if known_rarity == "Legendary" else (27 if known_rarity == "Epic" else 18)
+        max_lvl = int(eq.get("maxLevel", default_max))
+        rarity = known_rarity or ("Legendary" if max_lvl >= 33 else ("Epic" if max_lvl > 18 else "Common"))
         entry = {
             "name": eq_name,
             "level": int(eq.get("level", 1)),
@@ -557,10 +558,10 @@ def _extract_heroes_and_equipment(
         if hero_owner:
             unlocked_by_hero.setdefault(hero_owner, []).append(entry)
 
-    # Sort unlocked equipment per hero by (isEpic, level) descending for fallback
+    # Sort unlocked equipment per hero by (level, rarity rank) descending for fallback
     for h_name in unlocked_by_hero:
         unlocked_by_hero[h_name].sort(
-            key=lambda x: (x["level"], 1 if x["isEpic"] else 0),
+            key=lambda x: (x["level"], 2 if x["rarity"] == "Legendary" else (1 if x["isEpic"] else 0)),
             reverse=True,
         )
 
@@ -595,8 +596,12 @@ def _extract_heroes_and_equipment(
                 _, known_rarity = EQUIPMENT_TO_HERO_AND_RARITY.get(
                     eq_name.lower(), (h_name, "")
                 )
-                max_lvl = int(eq.get("maxLevel", 27 if known_rarity == "Epic" else 18))
-                rarity = str(eq.get("rarity") or known_rarity or ("Epic" if max_lvl > 18 else "Common")).capitalize()
+                default_max = 33 if known_rarity == "Legendary" else (27 if known_rarity == "Epic" else 18)
+                max_lvl = int(eq.get("maxLevel", default_max))
+                if known_rarity == "Legendary" or max_lvl >= 33:
+                    rarity = "Legendary"
+                else:
+                    rarity = str(eq.get("rarity") or known_rarity or ("Epic" if max_lvl > 18 else "Common")).capitalize()
                 eq_item = {
                     "name": eq_name,
                     "level": int(eq.get("level", 1)),

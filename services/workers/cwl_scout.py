@@ -341,12 +341,15 @@ def _extract_real_profile_heroes(raw_player: Dict[str, Any]) -> Tuple[List[Dict[
                 continue
             eq_lvl = int(eq.get("level", 1))
             eq_max = int(eq.get("maxLevel", 18))
-            is_epic = eq_max > 18 or str(eq.get("rarity", "")).lower() == "epic"
+            raw_rarity = str(eq.get("rarity", "")).lower()
+            is_legendary = eq_max >= 33 or raw_rarity == "legendary"
+            is_epic = (not is_legendary) and (eq_max > 18 or raw_rarity == "epic")
+            eq_rarity = "Legendary" if is_legendary else ("Epic" if is_epic else "Common")
             eq_entry = {
                 "name": eq_name,
                 "level": eq_lvl,
                 "maxLevel": eq_max,
-                "rarity": "Epic" if is_epic else "Common",
+                "rarity": eq_rarity,
                 "isEpic": is_epic,
             }
             eq_list.append(eq_entry)

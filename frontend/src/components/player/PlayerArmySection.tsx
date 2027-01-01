@@ -336,14 +336,18 @@ function resolveEquipmentRarity(
   unlockedEq?: ImportedEquipmentItem,
   canonicalRarity?: "Common" | "Epic" | "Legendary"
 ): "Common" | "Epic" | "Legendary" {
+  if (canonicalRarity === "Legendary") return "Legendary";
+  for (const eq of [activeEq, unlockedEq]) {
+    if (eq?.maxLevel === 33 || eq?.rarity?.trim().toLowerCase() === "legendary") {
+      return "Legendary";
+    }
+  }
   for (const eq of [activeEq, unlockedEq]) {
     const apiRarity = eq?.rarity?.trim().toLowerCase();
-    if (apiRarity === "legendary") return "Legendary";
     if (apiRarity === "epic") return "Epic";
     if (apiRarity === "common") return "Common";
   }
   for (const eq of [activeEq, unlockedEq]) {
-    if (eq?.maxLevel === 33) return "Legendary";
     if (eq?.maxLevel === 27) return "Epic";
     if (eq?.maxLevel === 18) return "Common";
   }
