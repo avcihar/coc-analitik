@@ -68,6 +68,7 @@ EQUIPMENT_BY_HERO: Dict[str, Dict[str, Rarity]] = {
         "Spiky Ball": Rarity.EPIC,
         "Snake Bracelet": Rarity.EPIC,
         "Stick Horse": Rarity.EPIC,
+        "Blizzard Axe": Rarity.LEGENDARY,
     },
     "Archer Queen": {
         "Archer Puppet": Rarity.COMMON,

@@ -77,6 +77,7 @@ class PetName(str, Enum):
 class EquipmentRarity(str, Enum):
     COMMON = "Common"
     EPIC = "Epic"
+    LEGENDARY = "Legendary"
 
 
 class WarPreference(str, Enum):

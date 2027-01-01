@@ -60,6 +60,7 @@ export const ICON_MANIFEST: Record<string, string> = {
   "battle-drill": "/icons/siege/Avatar_Battle_Drill.webp",
   "battle-machine": "/icons/builder/Avatar_Hero_Battle_Machine.webp",
   "beta-minion": "/icons/builder/Avatar_Beta_Minion.webp",
+  "blizzard-axe": "/icons/equipment/Blizzard_Axe.webp",
   "bomber": "/icons/builder/Avatar_Bomber.webp",
   "bowler": "/icons/dark-troops/Avatar_Bowler.webp",
   "boxer-giant": "/icons/builder/Avatar_Boxer_Giant.webp",

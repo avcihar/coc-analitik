@@ -32,6 +32,7 @@ from services.ore_engine.equipment_costs import (
     OreCost,
     COMMON_UPGRADE_COSTS,
     EPIC_UPGRADE_COSTS,
+    LEGENDARY_UPGRADE_COSTS,
     detect_equipment_rarity,
     compute_equipment_upgrade_cost,
 )
@@ -44,27 +45,29 @@ from services.ore_engine.equipment_costs import (
 class Rarity(str, Enum):
     COMMON = "Common"
     EPIC = "Epic"
+    LEGENDARY = "Legendary"
 
 
 COMMON_MAX_LEVEL = 18
 EPIC_MAX_LEVEL = 27
+LEGENDARY_MAX_LEVEL = 33
 
 MIN_TOWN_HALL = 1
 MAX_TOWN_HALL = 18
 
 # Blacksmith equipment level caps per Town Hall level (TH8–TH18)
 BLACKSMITH_MAX_LEVEL_BY_TH: dict[int, dict[Rarity, int]] = {
-    8:  {Rarity.COMMON: 9,  Rarity.EPIC: 12},
-    9:  {Rarity.COMMON: 9,  Rarity.EPIC: 12},
-    10: {Rarity.COMMON: 12, Rarity.EPIC: 15},
-    11: {Rarity.COMMON: 12, Rarity.EPIC: 15},
-    12: {Rarity.COMMON: 15, Rarity.EPIC: 18},
-    13: {Rarity.COMMON: 15, Rarity.EPIC: 18},
-    14: {Rarity.COMMON: 18, Rarity.EPIC: 21},
-    15: {Rarity.COMMON: 18, Rarity.EPIC: 24},
-    16: {Rarity.COMMON: 18, Rarity.EPIC: 27},
-    17: {Rarity.COMMON: 18, Rarity.EPIC: 27},
-    18: {Rarity.COMMON: 18, Rarity.EPIC: 27},
+    8:  {Rarity.COMMON: 9,  Rarity.EPIC: 12, Rarity.LEGENDARY: 15},
+    9:  {Rarity.COMMON: 9,  Rarity.EPIC: 12, Rarity.LEGENDARY: 15},
+    10: {Rarity.COMMON: 12, Rarity.EPIC: 15, Rarity.LEGENDARY: 18},
+    11: {Rarity.COMMON: 12, Rarity.EPIC: 15, Rarity.LEGENDARY: 18},
+    12: {Rarity.COMMON: 15, Rarity.EPIC: 18, Rarity.LEGENDARY: 21},
+    13: {Rarity.COMMON: 15, Rarity.EPIC: 18, Rarity.LEGENDARY: 21},
+    14: {Rarity.COMMON: 18, Rarity.EPIC: 21, Rarity.LEGENDARY: 24},
+    15: {Rarity.COMMON: 18, Rarity.EPIC: 24, Rarity.LEGENDARY: 27},
+    16: {Rarity.COMMON: 18, Rarity.EPIC: 27, Rarity.LEGENDARY: 30},
+    17: {Rarity.COMMON: 18, Rarity.EPIC: 27, Rarity.LEGENDARY: 30},
+    18: {Rarity.COMMON: 18, Rarity.EPIC: 27, Rarity.LEGENDARY: 33},
 }
 
 # Hero max levels per Town Hall level (including Minion Prince, Dragon Duke & TH17/TH18)
@@ -102,6 +105,7 @@ EQUIPMENT_BY_HERO: dict[str, dict[str, Rarity]] = {
         "Giant Gauntlet": Rarity.EPIC,
         "Spiky Ball": Rarity.EPIC,
         "Snake Bracelet": Rarity.EPIC,
+        "Blizzard Axe": Rarity.LEGENDARY,
     },
     "Archer Queen": {
         "Archer Puppet": Rarity.COMMON,
@@ -168,6 +172,11 @@ assert len(_EPIC_COSTS) == EPIC_MAX_LEVEL - 1  # 26 entries
 
 _EPIC_EXTENSION_COSTS: tuple[OreCost, ...] = _EPIC_COSTS[COMMON_MAX_LEVEL - 1:]
 
+_LEGENDARY_COSTS: tuple[OreCost, ...] = tuple(
+    LEGENDARY_UPGRADE_COSTS[lvl] for lvl in range(2, LEGENDARY_MAX_LEVEL + 1)
+)
+assert len(_LEGENDARY_COSTS) == LEGENDARY_MAX_LEVEL - 1  # 32 entries
+
 
 # ---------------------------------------------------------------------------
 # Pre-computed Cumulative Matrices
@@ -189,12 +198,15 @@ def _build_cumulative(per_level: Sequence[OreCost]) -> tuple[OreCost, ...]:
 
 CUMULATIVE_COMMON: tuple[OreCost, ...] = _build_cumulative(_COMMON_COSTS)
 CUMULATIVE_EPIC: tuple[OreCost, ...] = _build_cumulative(_EPIC_COSTS)
+CUMULATIVE_LEGENDARY: tuple[OreCost, ...] = _build_cumulative(_LEGENDARY_COSTS)
 
 # Sanity checks
 assert len(CUMULATIVE_COMMON) == COMMON_MAX_LEVEL  # 18 entries (index 0–17)
 assert len(CUMULATIVE_EPIC) == EPIC_MAX_LEVEL       # 27 entries (index 0–26)
+assert len(CUMULATIVE_LEGENDARY) == LEGENDARY_MAX_LEVEL  # 33 entries (index 0–32)
 assert CUMULATIVE_COMMON[0] == _ZERO                # level 1 costs nothing
 assert CUMULATIVE_EPIC[0] == _ZERO
+assert CUMULATIVE_LEGENDARY[0] == _ZERO
 
 
 # ---------------------------------------------------------------------------
@@ -214,8 +226,15 @@ def cost_to_upgrade(rarity: Rarity, from_level: int) -> OreCost:
     ------
     ValueError: If from_level is out of range.
     """
-    table = _COMMON_COSTS if rarity == Rarity.COMMON else _EPIC_COSTS
-    max_lvl = COMMON_MAX_LEVEL if rarity == Rarity.COMMON else EPIC_MAX_LEVEL
+    if rarity == Rarity.COMMON:
+        table = _COMMON_COSTS
+        max_lvl = COMMON_MAX_LEVEL
+    elif rarity == Rarity.LEGENDARY:
+        table = _LEGENDARY_COSTS
+        max_lvl = LEGENDARY_MAX_LEVEL
+    else:
+        table = _EPIC_COSTS
+        max_lvl = EPIC_MAX_LEVEL
 
     if from_level < 1 or from_level >= max_lvl:
         raise ValueError(
@@ -234,8 +253,15 @@ def cumulative_cost(rarity: Rarity, to_level: int) -> OreCost:
     rarity: Equipment rarity.
     to_level: Target level (1-indexed). Level 1 returns OreCost(0,0,0).
     """
-    table = CUMULATIVE_COMMON if rarity == Rarity.COMMON else CUMULATIVE_EPIC
-    max_lvl = COMMON_MAX_LEVEL if rarity == Rarity.COMMON else EPIC_MAX_LEVEL
+    if rarity == Rarity.COMMON:
+        table = CUMULATIVE_COMMON
+        max_lvl = COMMON_MAX_LEVEL
+    elif rarity == Rarity.LEGENDARY:
+        table = CUMULATIVE_LEGENDARY
+        max_lvl = LEGENDARY_MAX_LEVEL
+    else:
+        table = CUMULATIVE_EPIC
+        max_lvl = EPIC_MAX_LEVEL
 
     if to_level < 1 or to_level > max_lvl:
         raise ValueError(
@@ -302,6 +328,7 @@ def total_cost_to_max(
 # Total cost to fully max one piece of equipment from level 1
 TOTAL_COMMON_FULL = cumulative_cost(Rarity.COMMON, COMMON_MAX_LEVEL)
 TOTAL_EPIC_FULL = cumulative_cost(Rarity.EPIC, EPIC_MAX_LEVEL)
+TOTAL_LEGENDARY_FULL = cumulative_cost(Rarity.LEGENDARY, LEGENDARY_MAX_LEVEL)
 
 # Quick reference strings
 COST_TABLE_SUMMARY = f"""

@@ -3,8 +3,9 @@ Equipment Ore Upgrade Costs — Single Source of Truth
 ===================================================
 Exact official upgrade costs for Clash of Clans Hero Equipment.
 Covers:
-  - Common Equipment (maxLevel 18, Shiny & Glowy only)
-  - Epic Equipment   (maxLevel 27, Shiny, Glowy & Starry)
+  - Common Equipment    (maxLevel 18, Shiny & Glowy only)
+  - Epic Equipment      (maxLevel 27, Shiny, Glowy & Starry)
+  - Legendary Equipment (maxLevel 33, Shiny, Glowy & Starry)
 
 Level in table represents the cost to REACH that level (e.g., Level 2 = cost for 1 -> 2).
 Level 1 is the starting level with zero cost.
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 COMMON_MAX_LEVEL: int = 18
 EPIC_MAX_LEVEL: int = 27
+LEGENDARY_MAX_LEVEL: int = 33
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,18 +142,57 @@ EPIC_UPGRADE_COSTS: dict[int, OreCost] = {
     27: OreCost(3600, 600, 150),
 }
 
+# Verified against clashofclans.fandom.com/wiki/Blizzard_Axe (Total: 79,760 / 5,100 / 705)
+LEGENDARY_UPGRADE_COSTS: dict[int, OreCost] = {
+    2:  OreCost(120, 0, 0),
+    3:  OreCost(240, 20, 0),
+    4:  OreCost(400, 0, 0),
+    5:  OreCost(600, 0, 0),
+    6:  OreCost(840, 50, 0),
+    7:  OreCost(1120, 0, 0),
+    8:  OreCost(1440, 0, 0),
+    9:  OreCost(1800, 100, 10),
+    10: OreCost(1900, 0, 0),
+    11: OreCost(2000, 0, 0),
+    12: OreCost(2100, 250, 15),
+    13: OreCost(2200, 0, 0),
+    14: OreCost(2300, 0, 0),
+    15: OreCost(2400, 450, 30),
+    16: OreCost(2500, 0, 0),
+    17: OreCost(2600, 0, 0),
+    18: OreCost(2700, 600, 50),
+    19: OreCost(2800, 0, 0),
+    20: OreCost(2900, 0, 0),
+    21: OreCost(3000, 650, 90),
+    22: OreCost(3100, 0, 0),
+    23: OreCost(3200, 0, 0),
+    24: OreCost(3300, 700, 110),
+    25: OreCost(3400, 0, 0),
+    26: OreCost(3500, 0, 0),
+    27: OreCost(3600, 730, 125),
+    28: OreCost(3700, 0, 0),
+    29: OreCost(3800, 0, 0),
+    30: OreCost(3900, 760, 135),
+    31: OreCost(4000, 0, 0),
+    32: OreCost(4100, 0, 0),
+    33: OreCost(4200, 790, 140),
+}
+
 
 def detect_equipment_rarity(max_level: int | None) -> str | None:
     """
     Determine equipment rarity strictly by maxLevel:
       - maxLevel == 18 -> "Common"
       - maxLevel == 27 -> "Epic"
+      - maxLevel == 33 -> "Legendary"
       - Any other value -> None (logs warning, does not raise error).
     """
     if max_level == COMMON_MAX_LEVEL:
         return "Common"
     elif max_level == EPIC_MAX_LEVEL:
         return "Epic"
+    elif max_level == LEGENDARY_MAX_LEVEL:
+        return "Legendary"
     else:
         logger.warning(
             f"[equipment_costs] Unknown equipment maxLevel: {max_level}. "
@@ -170,22 +211,28 @@ def compute_equipment_upgrade_cost(
 
     Parameters
     ----------
-    rarity: "Common" or "Epic"
+    rarity: "Common", "Epic", or "Legendary"
     current_level: Current equipment level (1-indexed).
-    target_level: Target upgrade level. Defaults to max possible level (18 or 27).
+    target_level: Target upgrade level. Defaults to max possible level (18, 27, or 33).
 
     Returns
     -------
     OreCost(shiny, glowy, starry). Returns OreCost(0, 0, 0) if current_level >= target_level
     or current_level >= max_level.
     """
-    max_level = COMMON_MAX_LEVEL if rarity == "Common" else EPIC_MAX_LEVEL
+    if rarity == "Common":
+        max_level = COMMON_MAX_LEVEL
+        table = COMMON_UPGRADE_COSTS
+    elif rarity == "Legendary":
+        max_level = LEGENDARY_MAX_LEVEL
+        table = LEGENDARY_UPGRADE_COSTS
+    else:
+        max_level = EPIC_MAX_LEVEL
+        table = EPIC_UPGRADE_COSTS
     effective_target = max_level if target_level is None else min(target_level, max_level)
 
     if current_level >= effective_target or current_level >= max_level:
         return OreCost(0, 0, 0)
-
-    table = COMMON_UPGRADE_COSTS if rarity == "Common" else EPIC_UPGRADE_COSTS
 
     shiny = 0
     glowy = 0
@@ -223,7 +270,12 @@ def calculate_player_ore_deficit(
         if rarity is None:
             continue
 
-        item_max = COMMON_MAX_LEVEL if rarity == "Common" else EPIC_MAX_LEVEL
+        if rarity == "Common":
+            item_max = COMMON_MAX_LEVEL
+        elif rarity == "Legendary":
+            item_max = LEGENDARY_MAX_LEVEL
+        else:
+            item_max = EPIC_MAX_LEVEL
         target = min(target_level_override, item_max) if target_level_override is not None else item_max
 
         cost = compute_equipment_upgrade_cost(rarity, level, target)

@@ -264,7 +264,7 @@ const CANONICAL_SUPER_TROOPS: string[] = [
 interface CanonicalHeroEquipment {
   name: string;
   heroName: string;
-  rarity: "Common" | "Epic";
+  rarity: "Common" | "Epic" | "Legendary";
 }
 
 const CANONICAL_HERO_EQUIPMENT: CanonicalHeroEquipment[] = [
@@ -277,6 +277,7 @@ const CANONICAL_HERO_EQUIPMENT: CanonicalHeroEquipment[] = [
   { name: "Spiky Ball", heroName: "Barbarian King", rarity: "Epic" },
   { name: "Snake Bracelet", heroName: "Barbarian King", rarity: "Epic" },
   { name: "Stick Horse", heroName: "Barbarian King", rarity: "Epic" },
+  { name: "Blizzard Axe", heroName: "Barbarian King", rarity: "Legendary" },
   // Archer Queen
   { name: "Archer Puppet", heroName: "Archer Queen", rarity: "Common" },
   { name: "Invisibility Vial", heroName: "Archer Queen", rarity: "Common" },
@@ -322,7 +323,7 @@ const CANONICAL_HERO_EQUIPMENT: CanonicalHeroEquipment[] = [
 interface EquipmentGridEntry {
   name: string;
   heroName?: string;
-  rarity: "Common" | "Epic";
+  rarity: "Common" | "Epic" | "Legendary";
   level?: number;
   maxLevel?: number;
   isActive: boolean;
@@ -333,14 +334,16 @@ interface EquipmentGridEntry {
 function resolveEquipmentRarity(
   activeEq?: ImportedEquipmentItem,
   unlockedEq?: ImportedEquipmentItem,
-  canonicalRarity?: "Common" | "Epic"
-): "Common" | "Epic" {
+  canonicalRarity?: "Common" | "Epic" | "Legendary"
+): "Common" | "Epic" | "Legendary" {
   for (const eq of [activeEq, unlockedEq]) {
     const apiRarity = eq?.rarity?.trim().toLowerCase();
+    if (apiRarity === "legendary") return "Legendary";
     if (apiRarity === "epic") return "Epic";
     if (apiRarity === "common") return "Common";
   }
   for (const eq of [activeEq, unlockedEq]) {
+    if (eq?.maxLevel === 33) return "Legendary";
     if (eq?.maxLevel === 27) return "Epic";
     if (eq?.maxLevel === 18) return "Common";
   }
@@ -634,7 +637,9 @@ export default function PlayerArmySection({
     if (!a.locked && !a.isActive) {
       const levelDiff = (b.level ?? 0) - (a.level ?? 0);
       if (levelDiff !== 0) return levelDiff;
-      const rarityDiff = (b.rarity === "Epic" ? 1 : 0) - (a.rarity === "Epic" ? 1 : 0);
+      const rarityRank = (r: "Common" | "Epic" | "Legendary") =>
+        r === "Legendary" ? 2 : r === "Epic" ? 1 : 0;
+      const rarityDiff = rarityRank(b.rarity) - rarityRank(a.rarity);
       if (rarityDiff !== 0) return rarityDiff;
     }
 
@@ -1168,8 +1173,13 @@ export default function PlayerArmySection({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             {allEquipmentEntries.map((eq, eqIdx) => {
+              const isLegendary = eq.rarity === "Legendary";
               const isEpic = eq.rarity === "Epic";
-              const rarityLabel = isEpic
+              const rarityLabel = isLegendary
+                ? isTr
+                  ? "Efsanevi"
+                  : "Legendary"
+                : isEpic
                 ? isTr
                   ? "Destansı"
                   : "Epic"
@@ -1205,7 +1215,7 @@ export default function PlayerArmySection({
                     maxLevel={eq.locked ? undefined : eq.maxLevel}
                     size="unit"
                     tileType="equipment"
-                    rarity={isEpic ? "epic" : "common"}
+                    rarity={isLegendary ? "legendary" : isEpic ? "epic" : "common"}
                     className={eq.locked ? "grayscale brightness-75 opacity-60" : undefined}
                   />
                   <div className="min-w-0 flex-1">
@@ -1256,7 +1266,9 @@ export default function PlayerArmySection({
                         {eq.level !== undefined && <span aria-hidden="true">·</span>}
                         <span
                           className={
-                            isEpic
+                            isLegendary
+                              ? "text-sky-300 font-bold"
+                              : isEpic
                               ? "text-[var(--ui-text-gold)] font-bold"
                               : "text-[var(--ui-text-muted)]"
                           }

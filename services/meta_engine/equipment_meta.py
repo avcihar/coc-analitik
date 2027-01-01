@@ -53,6 +53,7 @@ HERO_EQUIPMENT_REGISTRY: dict[HeroName, tuple[str, ...]] = {
         "Giant Gauntlet",
         "Spiky Ball",
         "Snake Bracelet",
+        "Blizzard Axe",
     ),
     HeroName.ARCHER_QUEEN: (
         "Archer Puppet",

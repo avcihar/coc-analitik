@@ -32,7 +32,7 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-type EquipmentRarityKind = "common" | "epic";
+type EquipmentRarityKind = "common" | "epic" | "legendary";
 
 const ALL_HERO_FILTER = "ALL";
 
@@ -180,7 +180,7 @@ const CANONICAL_EQUIPMENTS: {
   name: string;
   rarity: EquipmentRarityKind;
 }[] = [
-  // Barbarian King (8)
+  // Barbarian King (9)
   { hero: "Barbarian King", name: "Barbarian Puppet", rarity: "common" },
   { hero: "Barbarian King", name: "Rage Vial", rarity: "common" },
   { hero: "Barbarian King", name: "Earthquake Boots", rarity: "common" },
@@ -189,6 +189,7 @@ const CANONICAL_EQUIPMENTS: {
   { hero: "Barbarian King", name: "Spiky Ball", rarity: "epic" },
   { hero: "Barbarian King", name: "Snake Bracelet", rarity: "epic" },
   { hero: "Barbarian King", name: "Stick Horse", rarity: "epic" },
+  { hero: "Barbarian King", name: "Blizzard Axe", rarity: "legendary" },
   // Archer Queen (8)
   { hero: "Archer Queen", name: "Archer Puppet", rarity: "common" },
   { hero: "Archer Queen", name: "Invisibility Vial", rarity: "common" },
@@ -248,7 +249,9 @@ function resolveEquipmentRarity(
         (eq) => (eq.name || "").trim().toLowerCase() === key && !eq.unknown
       );
       if (matched?.rarity) {
-        return matched.rarity.toLowerCase() === "epic" ? "epic" : "common";
+        const lower = matched.rarity.toLowerCase();
+        if (lower === "legendary") return "legendary";
+        return lower === "epic" ? "epic" : "common";
       }
     }
   }
@@ -257,6 +260,9 @@ function resolveEquipmentRarity(
 }
 
 function getEquipmentFrameClass(rarity: EquipmentRarityKind): string {
+  if (rarity === "legendary") {
+    return "!border-[#38bdf8]";
+  }
   return rarity === "epic"
     ? "!border-[var(--game-btn-gold-mid)]"
     : "!border-[var(--game-btn-gray-bot)]";

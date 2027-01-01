@@ -28,6 +28,7 @@ import { useLanguage, type TranslationDict } from "@/lib/i18n";
 import {
   COMMON_MAX_LEVEL,
   EPIC_MAX_LEVEL,
+  LEGENDARY_MAX_LEVEL,
   detectEquipmentRarity,
 } from "@/lib/equipmentCosts";
 import {
@@ -216,6 +217,8 @@ export interface CwlScoutReport {
   opponents: ScoutData[];
 }
 
+const KNOWN_LEGENDARY_EQUIPMENTS = new Set(["blizzard axe"]);
+
 const KNOWN_EPIC_EQUIPMENTS = new Set([
   "giant gauntlet",
   "spiky ball",
@@ -254,13 +257,24 @@ function resolveEquipmentRarity(
     isEpic?: boolean;
   },
   parsedArmy?: DecodedArmyShare | null
-): "epic" | "common" {
-  if (eq.maxLevel === COMMON_MAX_LEVEL || eq.maxLevel === EPIC_MAX_LEVEL) {
+): "legendary" | "epic" | "common" {
+  if (
+    eq.maxLevel === COMMON_MAX_LEVEL ||
+    eq.maxLevel === EPIC_MAX_LEVEL ||
+    eq.maxLevel === LEGENDARY_MAX_LEVEL
+  ) {
     const detected = detectEquipmentRarity(eq.maxLevel);
+    if (detected === "Legendary") return "legendary";
     if (detected) return detected === "Epic" ? "epic" : "common";
+  }
+  if (typeof eq.maxLevel === "number" && eq.maxLevel > EPIC_MAX_LEVEL) {
+    return "legendary";
   }
   if (typeof eq.maxLevel === "number" && eq.maxLevel > COMMON_MAX_LEVEL) {
     return "epic";
+  }
+  if (eq.rarity?.toLowerCase() === "legendary") {
+    return "legendary";
   }
   if (eq.isEpic === true || eq.rarity?.toLowerCase() === "epic") {
     return "epic";
@@ -273,18 +287,26 @@ function resolveEquipmentRarity(
         (item) => (item.name || "").trim().toLowerCase() === key && !item.unknown
       );
       if (matched?.rarity) {
-        return matched.rarity.toLowerCase() === "epic" ? "epic" : "common";
+        const lower = matched.rarity.toLowerCase();
+        if (lower === "legendary") return "legendary";
+        return lower === "epic" ? "epic" : "common";
       }
     }
   }
 
+  if (KNOWN_LEGENDARY_EQUIPMENTS.has(key)) {
+    return "legendary";
+  }
   if (KNOWN_EPIC_EQUIPMENTS.has(key)) {
     return "epic";
   }
   return "common";
 }
 
-function getEquipmentFrameClass(rarity: "epic" | "common"): string {
+function getEquipmentFrameClass(rarity: "legendary" | "epic" | "common"): string {
+  if (rarity === "legendary") {
+    return "!border-[#38bdf8]";
+  }
   return rarity === "epic"
     ? "!border-[var(--ui-text-gold)]"
     : "!border-[var(--ui-panel-border)]";
