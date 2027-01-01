@@ -304,7 +304,7 @@ export default function HomeHubView({ onNavigate, onSearchQuery }: HomeHubViewPr
         title: t.home.cards.ore.title,
         description: isTr ? "Ekipman cevher planı ve süre tahmini" : "Equipment ore plan and time estimate",
         icon: <Gem size={20} className="text-[var(--ui-text-gold)]" />,
-        footerText: isTr ? "TH18 ekipmanları" : "TH18 equipment",
+        footerText: isTr ? "Tüm ekipmanlar" : "All equipment",
         footerIcon: <Wrench size={14} className="text-[var(--ui-text-green)]" />,
       },
     ],

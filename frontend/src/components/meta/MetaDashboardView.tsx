@@ -1305,7 +1305,7 @@ export default function MetaDashboardView() {
                 {t.meta.statsNote}
               </span>
               <span className="ui-pill shrink-0 text-xs text-[var(--ui-text-gold)] font-extrabold px-2.5 py-1">
-                {isTr ? "TH18 Meta Havuzu" : "TH18 Meta Pool"}
+                {isTr ? "Meta Havuzu" : "Meta Pool"}
               </span>
             </div>
 
