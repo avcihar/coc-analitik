@@ -456,6 +456,37 @@ def get_league_tier_by_name(name: str | None) -> LeagueTierInfo:
 
 
 # ---------------------------------------------------------------------------
+# 1b. Town Hall-Based Daily Star Bonus Ores (Official Wiki, Nov 2026+)
+# ---------------------------------------------------------------------------
+# Star Bonus ore rewards are now tied to Town Hall level rather than league.
+# Source: https://clashofclans.fandom.com/wiki/Star_Bonus
+# ---------------------------------------------------------------------------
+
+STAR_BONUS_ORE_BY_TH: Dict[int, OreCost] = {
+    8:  OreCost(shiny=480,  glowy=33, starry=1),
+    9:  OreCost(shiny=630,  glowy=42, starry=1),
+    10: OreCost(shiny=760,  glowy=43, starry=1),
+    11: OreCost(shiny=860,  glowy=47, starry=1),
+    12: OreCost(shiny=950,  glowy=51, starry=1),
+    13: OreCost(shiny=1050, glowy=56, starry=1),
+    14: OreCost(shiny=1100, glowy=60, starry=1),
+    15: OreCost(shiny=1200, glowy=66, starry=2),
+    16: OreCost(shiny=1300, glowy=69, starry=2),
+    17: OreCost(shiny=1400, glowy=78, starry=2),
+    18: OreCost(shiny=1500, glowy=81, starry=2),
+    19: OreCost(shiny=1600, glowy=87, starry=3),
+}
+
+
+def get_star_bonus_ore_by_th(town_hall: int) -> OreCost:
+    """Return daily Star Bonus ore reward for the given Town Hall level (TH8-TH19)."""
+    if town_hall < 8:
+        return OreCost(0, 0, 0)
+    clamped = min(max(int(town_hall), 8), 19)
+    return STAR_BONUS_ORE_BY_TH[clamped]
+
+
+# ---------------------------------------------------------------------------
 # 2. Regular Clan War (CW)
 # ---------------------------------------------------------------------------
 # 2-day war cycle (prep + battle). Practical max 14 wars / month.
@@ -547,6 +578,49 @@ EPIC_FULL_MAX_COST: OreCost = compute_epic_full_max_cost()
 EVENT_FREE_PLAN_ORE: OreCost = OreCost(shiny=5000, glowy=400, starry=0)
 EVENT_PASS_EXTRA_ORE: OreCost = OreCost(shiny=0, glowy=600, starry=80)
 EVENT_MEDAL_EXTRA_ORE: OreCost = OreCost(shiny=0, glowy=600, starry=80)
+
+
+# ---------------------------------------------------------------------------
+# 5b. Craft Event (Dec 2026 Wiki) — Variable TH-Scaled Ore Rewards
+# ---------------------------------------------------------------------------
+# Source: https://clashofclans.fandom.com/wiki/Craft_Event
+# Guaranteed Free Track: 4,000 Shiny / 150 Glowy / 32 Starry
+#   + 3x Shiny Chest, 3x Glowy Chest, 2x Starry Chest (midpoints per TH below)
+# Craft Pass Extra Track: +12,000 Shiny / +600 Glowy / +115 Starry
+# ---------------------------------------------------------------------------
+
+CRAFT_EVENT_FREE_BASE_ORE: OreCost = OreCost(shiny=4000, glowy=150, starry=32)
+CRAFT_EVENT_PASS_EXTRA_ORE: OreCost = OreCost(shiny=12000, glowy=600, starry=115)
+CRAFT_EVENT_CHEST_COUNTS: Dict[str, int] = {"shiny": 3, "glowy": 3, "starry": 2}
+
+CRAFT_EVENT_CHEST_AVG_BY_TH: Dict[int, OreCost] = {
+    8:  OreCost(shiny=200,  glowy=20,  starry=2),
+    9:  OreCost(shiny=250,  glowy=25,  starry=2),
+    10: OreCost(shiny=300,  glowy=30,  starry=3),
+    11: OreCost(shiny=350,  glowy=35,  starry=3),
+    12: OreCost(shiny=400,  glowy=40,  starry=4),
+    13: OreCost(shiny=500,  glowy=50,  starry=5),
+    14: OreCost(shiny=600,  glowy=60,  starry=6),
+    15: OreCost(shiny=700,  glowy=70,  starry=7),
+    16: OreCost(shiny=800,  glowy=80,  starry=8),
+    17: OreCost(shiny=900,  glowy=90,  starry=9),
+    18: OreCost(shiny=1000, glowy=100, starry=10),
+    19: OreCost(shiny=1100, glowy=110, starry=11),
+}
+
+
+def compute_craft_event_ore(town_hall: int, has_craft_pass: bool = False) -> OreCost:
+    """Total expected ore from a Craft Event (guaranteed + TH-scaled chest averages)."""
+    clamped = min(max(int(town_hall), 8), 19)
+    chest_avg = CRAFT_EVENT_CHEST_AVG_BY_TH[clamped]
+    result = OreCost(
+        shiny=CRAFT_EVENT_FREE_BASE_ORE.shiny + chest_avg.shiny * CRAFT_EVENT_CHEST_COUNTS["shiny"],
+        glowy=CRAFT_EVENT_FREE_BASE_ORE.glowy + chest_avg.glowy * CRAFT_EVENT_CHEST_COUNTS["glowy"],
+        starry=CRAFT_EVENT_FREE_BASE_ORE.starry + chest_avg.starry * CRAFT_EVENT_CHEST_COUNTS["starry"],
+    )
+    if has_craft_pass:
+        result = result + CRAFT_EVENT_PASS_EXTRA_ORE
+    return result
 
 
 def compute_single_event_ore(

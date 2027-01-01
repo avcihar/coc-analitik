@@ -21,13 +21,17 @@ import {
   EVENT_FREE_PLAN_ORE,
   MAX_CW_WARS_MONTHLY,
   WEEKLY_RAID_MEDALS_ORE,
+  computeCraftEventOre,
   computeCwLossOre,
   computeCwlLossOre,
   computeSingleEventOre,
-  getLeagueTierById,
+  getStarBonusOreByTh,
 } from "@/lib/gemIncomeConfig";
 
+export type EventTypeKind = "medal" | "craft" | "custom";
+
 export interface SimulationOreSettings {
+  townHallLevel: number;
   leagueTierId: number;
   monthlyCwCount: number;
   cwWinCount: number;
@@ -38,8 +42,10 @@ export interface SimulationOreSettings {
   includeRaidMedals: boolean;
   inventory: OreCost;
   includeFutureEpics: boolean;
+  eventType: EventTypeKind;
   hasEventPass: boolean;
   hasEventMedals: boolean;
+  customEventOre: OreCost;
 }
 
 export interface ScenarioResult {
@@ -62,6 +68,7 @@ export interface ScenarioResult {
 
 export function getDefaultSimulationSettings(): SimulationOreSettings {
   return {
+    townHallLevel: 18,
     leagueTierId: DEFAULT_LEAGUE_TIER_ID,
     monthlyCwCount: DEFAULT_CW_WARS_MONTHLY,
     cwWinCount: DEFAULT_CW_WARS_MONTHLY,
@@ -71,9 +78,11 @@ export function getDefaultSimulationSettings(): SimulationOreSettings {
     cwlWinReward: { ...DEFAULT_CWL_WIN_ORE },
     includeRaidMedals: true,
     inventory: { shiny: 0, glowy: 0, starry: 0 },
-    includeFutureEpics: true,
+    includeFutureEpics: false,
+    eventType: "craft",
     hasEventPass: false,
     hasEventMedals: false,
+    customEventOre: { shiny: 5000, glowy: 400, starry: 20 },
   };
 }
 
@@ -117,11 +126,11 @@ export function simulateOreScenario(
     };
   }
 
-  // 1. League Star Bonus daily rate
-  const leagueTier = getLeagueTierById(settings.leagueTierId);
-  const dailyStarShiny = leagueTier.dailyShiny;
-  const dailyStarGlowy = leagueTier.dailyGlowy;
-  const dailyStarStarry = leagueTier.dailyStarry;
+  // 1. Town Hall Star Bonus daily rate (Nov 2026+ wiki rule: tied to TH level, not League)
+  const starBonus = getStarBonusOreByTh(settings.townHallLevel);
+  const dailyStarShiny = starBonus.shiny;
+  const dailyStarGlowy = starBonus.glowy;
+  const dailyStarStarry = starBonus.starry;
 
   // 2. Regular Clan War
   const cwCount = Math.max(0, Math.min(MAX_CW_WARS_MONTHLY, settings.monthlyCwCount));
@@ -182,15 +191,17 @@ export function simulateOreScenario(
       ? WEEKLY_RAID_MEDALS_ORE.starry / 7.0
       : 0;
 
-  // Event Rewards accompanying bi-monthly epic releases
+  // Bi-monthly event rewards (variable amounts: Medal vs Craft Event vs Custom)
   let eventOre: OreCost;
-  if (scenarioType === "max") {
-    eventOre = EVENT_FREE_PLAN_ORE;
-  } else if (scenarioType === "min") {
-    eventOre = computeSingleEventOre(
-      Boolean(settings.hasEventPass),
-      Boolean(settings.hasEventMedals)
+  if (settings.eventType === "craft") {
+    eventOre = computeCraftEventOre(
+      settings.townHallLevel,
+      scenarioType === "max" ? false : settings.hasEventPass
     );
+  } else if (settings.eventType === "custom") {
+    eventOre = settings.customEventOre || EVENT_FREE_PLAN_ORE;
+  } else if (scenarioType === "max") {
+    eventOre = EVENT_FREE_PLAN_ORE;
   } else {
     eventOre = computeSingleEventOre(
       settings.hasEventPass,
@@ -220,24 +231,28 @@ export function simulateOreScenario(
   let lastUnmetGlowy = netGlowy === 0 ? 0 : 1;
   let lastUnmetStarry = netStarry === 0 ? 0 : 1;
 
-  const injectedMonthKeys = new Set<string>();
   let totalEpicAddedShiny = 0;
   let totalEpicAddedGlowy = 0;
   let totalEpicAddedStarry = 0;
 
+  // Bi-monthly event injection (Feb, Apr, Jun, Aug, Oct, Dec) — amounts vary by event type
+  const injectedMonthKeys = new Set<string>();
   for (let day = 1; day <= maxSimulationDays; day++) {
     const currDate = new Date(startDate.getTime());
     currDate.setDate(currDate.getDate() + day);
 
     const monthKey = `${currDate.getFullYear()}-${currDate.getMonth() + 1}`;
 
-    // Bi-monthly epic injection & event check on the 1st of cycle months (Feb, Apr, Jun, Aug, Oct, Dec)
     if (
       currDate.getDate() === 1 &&
       EPIC_CYCLE_MONTHS.includes(currDate.getMonth() + 1) &&
       !injectedMonthKeys.has(monthKey)
     ) {
       injectedMonthKeys.add(monthKey);
+      accShiny += eventOre.shiny;
+      accGlowy += eventOre.glowy;
+      accStarry += eventOre.starry;
+
       if (settings.includeFutureEpics) {
         currTargetShiny += EPIC_FULL_MAX_COST.shiny;
         currTargetGlowy += EPIC_FULL_MAX_COST.glowy;
@@ -246,10 +261,6 @@ export function simulateOreScenario(
         totalEpicAddedShiny += EPIC_FULL_MAX_COST.shiny;
         totalEpicAddedGlowy += EPIC_FULL_MAX_COST.glowy;
         totalEpicAddedStarry += EPIC_FULL_MAX_COST.starry;
-
-        accShiny += eventOre.shiny;
-        accGlowy += eventOre.glowy;
-        accStarry += eventOre.starry;
       }
     }
 

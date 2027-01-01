@@ -1,27 +1,23 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
-  Settings,
-  Table,
-  ShieldAlert,
-  CheckCircle2,
-  UserCheck,
-  X,
-  Swords,
-  Package,
-  AlertTriangle,
   ChevronDown,
   RotateCcw,
-  SlidersHorizontal,
+  Swords,
+  Package,
   CalendarDays,
+  Table,
+  UserCheck,
+  X,
+  Info,
+  Sparkles,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { ImportedPlayerForOre } from "@/components/player";
 import UnitIcon from "@/components/common/UnitIcon";
 import { useLanguage } from "@/lib/i18n";
-import OreDeficitCard from "./OreDeficitCard";
 import type { OreKind } from "./ProgressBarWood";
 import {
   detectEquipmentRarity,
@@ -29,7 +25,6 @@ import {
   OreCost,
 } from "@/lib/equipmentCosts";
 import {
-  LEAGUE_TIERS,
   DEFAULT_LEAGUE_TIER_ID,
   DEFAULT_CW_WARS_MONTHLY,
   MAX_CW_WARS_MONTHLY,
@@ -37,14 +32,14 @@ import {
   CWL_WAR_COUNT,
   DEFAULT_CWL_WIN_ORE,
   WEEKLY_RAID_MEDALS_ORE,
-  EPIC_FULL_MAX_COST,
-  getLeagueTierById,
-  getLeagueTierByName,
+  computeCraftEventOre,
   computeCwLossOre,
   computeCwlLossOre,
   computeSingleEventOre,
+  getStarBonusOreByTh,
 } from "@/lib/gemIncomeConfig";
 import {
+  EventTypeKind,
   SimulationOreSettings,
   simulateAllOreScenarios,
 } from "@/lib/oreSimulation";
@@ -111,29 +106,10 @@ export function StarryOreIcon({
   );
 }
 
-const ORE_STYLES: Record<
-  OreKind,
-  {
-    textClass: string;
-    pillClass: string;
-    barClass: string;
-  }
-> = {
-  shiny: {
-    textClass: "text-sky-400",
-    pillClass: "ui-pill text-sky-400",
-    barClass: "bg-sky-400",
-  },
-  glowy: {
-    textClass: "text-orange-400",
-    pillClass: "ui-pill text-orange-400",
-    barClass: "bg-orange-400",
-  },
-  starry: {
-    textClass: "text-amber-400",
-    pillClass: "ui-pill text-amber-400",
-    barClass: "bg-amber-400",
-  },
+const ORE_STYLES: Record<OreKind, { textClass: string; pillClass: string }> = {
+  shiny: { textClass: "text-sky-400", pillClass: "ui-pill text-sky-400" },
+  glowy: { textClass: "text-orange-400", pillClass: "ui-pill text-orange-400" },
+  starry: { textClass: "text-amber-400", pillClass: "ui-pill text-amber-400" },
 };
 
 function renderOreIcon(type: OreKind, className = "w-4 h-4") {
@@ -154,160 +130,87 @@ function OreBadge({
   className?: string;
 }) {
   const { fmtNum } = useLanguage();
-  const style = ORE_STYLES[type];
-
   return (
-    <div
+    <span
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-1 font-sans font-bold text-xs tabular-nums tracking-tight select-none",
-        style.pillClass,
+        "inline-flex items-center gap-1.5 px-2 py-0.5 font-sans font-bold text-xs tabular-nums tracking-tight select-none",
+        ORE_STYLES[type].pillClass,
         className
       )}
     >
       {renderOreIcon(type, "w-3.5 h-3.5")}
       <span>{typeof amount === "number" ? fmtNum(amount) : amount}</span>
-      {suffix && <span className="text-xs opacity-85 font-semibold">{suffix}</span>}
-    </div>
-  );
-}
-
-function SectionBadge({ num }: { num: number }) {
-  return (
-    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--game-dark-box-dark)] border border-[var(--ui-panel-border)] text-[11px] font-extrabold text-[var(--ui-text-muted)] tabular-nums shrink-0">
-      {num}
+      {suffix && <span className="opacity-80 font-semibold">{suffix}</span>}
     </span>
   );
 }
 
-function ParchmentSwitch({ checked }: { checked: boolean }) {
+function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+  sublabel,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  sublabel?: string;
+}) {
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors",
-        checked
-          ? "bg-[var(--game-btn-green-mid)] border-[var(--game-btn-green-border)]"
-          : "bg-[var(--game-dark-box-dark)] border-[var(--ui-panel-border)]"
-      )}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="w-full flex items-center justify-between gap-3 py-2 text-left group"
     >
-      <span
-        className={cn(
-          "inline-block h-4 w-4 rounded-full bg-[var(--ui-text-main)] border border-[var(--ui-panel-border)] transition-transform",
-          checked ? "translate-x-6" : "translate-x-1"
+      <div className="min-w-0">
+        <div className="text-sm font-bold text-[var(--ui-text-main)] group-hover:text-[var(--ui-text-gold)] transition-colors">
+          {label}
+        </div>
+        {sublabel && (
+          <div className="text-xs text-[var(--ui-text-muted)] mt-0.5">
+            {sublabel}
+          </div>
         )}
-      />
-    </span>
+      </div>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors",
+          checked
+            ? "bg-[var(--game-btn-green-mid)] border-[var(--game-btn-green-border)]"
+            : "bg-[var(--game-dark-box-dark)] border-[var(--ui-panel-border)]"
+        )}
+      >
+        <span
+          className={cn(
+            "inline-block h-4 w-4 rounded-full bg-[var(--ui-text-main)] border border-[var(--ui-panel-border)] transition-transform",
+            checked ? "translate-x-6" : "translate-x-1"
+          )}
+        />
+      </span>
+    </button>
   );
 }
 
-interface OreDeficit {
-  shiny: number;
-  glowy: number;
-  starry: number;
-}
-
-interface THMetaCap {
-  commonMax: number;
-  epicMax: number;
-  petMax: number;
-  campCapacity: number;
-  spellCapacity: number;
-  heroes: {
-    bk: number;
-    aq: number;
-    gw: number;
-    rc: number;
-    mp: number;
-    dd: number;
-  };
-  deficit: OreDeficit;
-}
-
-const TH_LEVELS = [11, 12, 13, 14, 15, 16, 17, 18, 19] as const;
-
-const TH_META_BY_LEVEL: Record<number, THMetaCap> = {
-  11: {
-    commonMax: 12,
-    epicMax: 15,
-    petMax: 0,
-    campCapacity: 260,
-    spellCapacity: 11,
-    heroes: { bk: 50, aq: 50, gw: 20, rc: 0, mp: 30, dd: 0 },
-    deficit: { shiny: 48000, glowy: 2400, starry: 260 },
-  },
-  12: {
-    commonMax: 15,
-    epicMax: 18,
-    petMax: 0,
-    campCapacity: 280,
-    spellCapacity: 11,
-    heroes: { bk: 65, aq: 65, gw: 40, rc: 0, mp: 40, dd: 0 },
-    deficit: { shiny: 76000, glowy: 4100, starry: 480 },
-  },
-  13: {
-    commonMax: 15,
-    epicMax: 18,
-    petMax: 0,
-    campCapacity: 300,
-    spellCapacity: 11,
-    heroes: { bk: 75, aq: 75, gw: 50, rc: 25, mp: 50, dd: 0 },
-    deficit: { shiny: 94000, glowy: 5200, starry: 620 },
-  },
-  14: {
-    commonMax: 18,
-    epicMax: 21,
-    petMax: 10,
-    campCapacity: 300,
-    spellCapacity: 11,
-    heroes: { bk: 80, aq: 80, gw: 55, rc: 30, mp: 60, dd: 0 },
-    deficit: { shiny: 118000, glowy: 6600, starry: 840 },
-  },
-  15: {
-    commonMax: 18,
-    epicMax: 24,
-    petMax: 10,
-    campCapacity: 320,
-    spellCapacity: 11,
-    heroes: { bk: 90, aq: 90, gw: 65, rc: 40, mp: 70, dd: 20 },
-    deficit: { shiny: 138000, glowy: 7500, starry: 1020 },
-  },
-  16: {
-    commonMax: 18,
-    epicMax: 27,
-    petMax: 15,
-    campCapacity: 320,
-    spellCapacity: 11,
-    heroes: { bk: 95, aq: 95, gw: 70, rc: 45, mp: 80, dd: 30 },
-    deficit: { shiny: 154000, glowy: 8400, starry: 1200 },
-  },
-  17: {
-    commonMax: 18,
-    epicMax: 27,
-    petMax: 15,
-    campCapacity: 320,
-    spellCapacity: 11,
-    heroes: { bk: 100, aq: 100, gw: 75, rc: 50, mp: 90, dd: 40 },
-    deficit: { shiny: 168000, glowy: 9200, starry: 1350 },
-  },
-  18: {
-    commonMax: 18,
-    epicMax: 27,
-    petMax: 20,
-    campCapacity: 340,
-    spellCapacity: 12,
-    heroes: { bk: 105, aq: 105, gw: 80, rc: 55, mp: 95, dd: 50 },
-    deficit: { shiny: 182000, glowy: 9800, starry: 1480 },
-  },
-  19: {
-    commonMax: 18,
-    epicMax: 27,
-    petMax: 20,
-    campCapacity: 340,
-    spellCapacity: 12,
-    heroes: { bk: 105, aq: 105, gw: 80, rc: 55, mp: 95, dd: 50 },
-    deficit: { shiny: 182000, glowy: 9800, starry: 1480 },
-  },
+// Equipment max level caps by Town Hall (Blacksmith caps, TH8-TH19)
+const TH_CAPS: Record<number, { commonMax: number; epicMax: number; legendaryMax: number }> = {
+  8:  { commonMax: 9,  epicMax: 12, legendaryMax: 15 },
+  9:  { commonMax: 9,  epicMax: 12, legendaryMax: 15 },
+  10: { commonMax: 12, epicMax: 15, legendaryMax: 18 },
+  11: { commonMax: 12, epicMax: 15, legendaryMax: 18 },
+  12: { commonMax: 15, epicMax: 18, legendaryMax: 21 },
+  13: { commonMax: 15, epicMax: 18, legendaryMax: 21 },
+  14: { commonMax: 18, epicMax: 21, legendaryMax: 24 },
+  15: { commonMax: 18, epicMax: 24, legendaryMax: 27 },
+  16: { commonMax: 18, epicMax: 27, legendaryMax: 30 },
+  17: { commonMax: 18, epicMax: 27, legendaryMax: 30 },
+  18: { commonMax: 18, epicMax: 27, legendaryMax: 33 },
+  19: { commonMax: 18, epicMax: 27, legendaryMax: 33 },
 };
+
+const TH_LEVELS = [19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8];
 
 export default function OreCalculatorView({
   importedPlayer = null,
@@ -316,132 +219,100 @@ export default function OreCalculatorView({
   importedPlayer?: ImportedPlayerForOre | null;
   onClearImportedPlayer?: () => void;
 }) {
-  const { locale, isTr, t, fmtNum, fmtDec, fmtTemplate } = useLanguage();
+  const { locale, isTr, t, fmtNum, fmtDec } = useLanguage();
 
-  // Town Hall State
-  const [thLevel, setThLevel] = useState<number>(19);
-
-  // 1. League Selection State (37 leagues from low to high)
-  const [leagueTierId, setLeagueTierId] = useState<number>(DEFAULT_LEAGUE_TIER_ID);
-
-  // 2. Clan War (CW) State
-  const [monthlyCwCount, setMonthlyCwCount] = useState<number>(DEFAULT_CW_WARS_MONTHLY);
-  const [cwWinCount, setCwWinCount] = useState<number>(DEFAULT_CW_WARS_MONTHLY);
-  const [cwWinShiny, setCwWinShiny] = useState<number>(DEFAULT_CW_WIN_ORE.shiny);
-  const [cwWinGlowy, setCwWinGlowy] = useState<number>(DEFAULT_CW_WIN_ORE.glowy);
-  const [cwWinStarry, setCwWinStarry] = useState<number>(DEFAULT_CW_WIN_ORE.starry);
-
-  // 3. CWL State
-  const [participatesCwl, setParticipatesCwl] = useState<boolean>(true);
-  const [cwlWinCount, setCwlWinCount] = useState<number>(CWL_WAR_COUNT);
-  const [cwlWinShiny, setCwlWinShiny] = useState<number>(DEFAULT_CWL_WIN_ORE.shiny);
-  const [cwlWinGlowy, setCwlWinGlowy] = useState<number>(DEFAULT_CWL_WIN_ORE.glowy);
-  const [cwlWinStarry, setCwlWinStarry] = useState<number>(DEFAULT_CWL_WIN_ORE.starry);
-  const [showCwlEditor, setShowCwlEditor] = useState<boolean>(false);
-
-  // 4. Raid Medals State
-  const [includeRaidMedals, setIncludeRaidMedals] = useState<boolean>(true);
-
-  // 5. Inventory State (Shiny, Glowy, Starry)
+  // Basic Inputs
+  const [thLevel, setThLevel] = useState<number>(18);
   const [invShinyInput, setInvShinyInput] = useState<string>("0");
   const [invGlowyInput, setInvGlowyInput] = useState<string>("0");
   const [invStarryInput, setInvStarryInput] = useState<string>("0");
+  const [includeRaidMedals, setIncludeRaidMedals] = useState<boolean>(true);
 
-  // 6. Future Epic Cost & Bi-Monthly Event Income State
-  const [includeFutureEpics, setIncludeFutureEpics] = useState<boolean>(true);
+  // Wars
+  const [monthlyCwCount, setMonthlyCwCount] = useState<number>(DEFAULT_CW_WARS_MONTHLY);
+  const [cwWinCount, setCwWinCount] = useState<number>(DEFAULT_CW_WARS_MONTHLY);
+  const [cwWinReward, setCwWinReward] = useState<OreCost>({ ...DEFAULT_CW_WIN_ORE });
+  const [participatesCwl, setParticipatesCwl] = useState<boolean>(true);
+  const [cwlWinCount, setCwlWinCount] = useState<number>(CWL_WAR_COUNT);
+  const [cwlWinReward, setCwlWinReward] = useState<OreCost>({ ...DEFAULT_CWL_WIN_ORE });
+  const [showWarRewards, setShowWarRewards] = useState<boolean>(false);
+
+  // Town Hall Custom Dropdown State (themed, no native white OS popup)
+  const [thDropdownOpen, setThDropdownOpen] = useState<boolean>(false);
+  const thDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!thDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (thDropdownRef.current && !thDropdownRef.current.contains(e.target as Node)) {
+        setThDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [thDropdownOpen]);
+
+  // Bi-monthly Events (still every 2 months; ore rewards vary by event type)
+  const [eventType, setEventType] = useState<EventTypeKind>("craft");
   const [hasEventPass, setHasEventPass] = useState<boolean>(false);
   const [hasEventMedals, setHasEventMedals] = useState<boolean>(false);
+  const [customEventOre, setCustomEventOre] = useState<OreCost>({
+    shiny: 5000,
+    glowy: 400,
+    starry: 20,
+  });
+  const [includeFutureEpics, setIncludeFutureEpics] = useState<boolean>(false);
 
-  // Auto-detect player's league and TH if imported
+  // Collapsible Details (kept closed for a basic, uncluttered layout)
+  const [showBreakdown, setShowBreakdown] = useState<boolean>(false);
+  const [showEquipmentList, setShowEquipmentList] = useState<boolean>(false);
+
+  // Sync TH level when a player is imported
   useEffect(() => {
-    if (importedPlayer) {
-      const clampedTh = Math.min(
-        19,
-        Math.max(11, importedPlayer.townHallLevel || 19)
-      );
-      setThLevel(clampedTh);
-
-      if (importedPlayer.leagueTierId) {
-        setLeagueTierId(importedPlayer.leagueTierId);
-      } else if (importedPlayer.leagueName) {
-        const found = getLeagueTierByName(importedPlayer.leagueName);
-        setLeagueTierId(found.id);
-      }
+    if (importedPlayer?.townHallLevel) {
+      setThLevel(Math.min(19, Math.max(8, importedPlayer.townHallLevel)));
     }
   }, [importedPlayer]);
 
-  const handleResetSettings = () => {
-    setThLevel(
-      importedPlayer
-        ? Math.min(19, Math.max(11, importedPlayer.townHallLevel || 19))
-        : 19
-    );
-    setLeagueTierId(
-      importedPlayer?.leagueTierId ||
-        (importedPlayer?.leagueName
-          ? getLeagueTierByName(importedPlayer.leagueName).id
-          : DEFAULT_LEAGUE_TIER_ID)
-    );
-    setMonthlyCwCount(DEFAULT_CW_WARS_MONTHLY);
-    setCwWinCount(DEFAULT_CW_WARS_MONTHLY);
-    setCwWinShiny(DEFAULT_CW_WIN_ORE.shiny);
-    setCwWinGlowy(DEFAULT_CW_WIN_ORE.glowy);
-    setCwWinStarry(DEFAULT_CW_WIN_ORE.starry);
-    setParticipatesCwl(true);
-    setCwlWinCount(CWL_WAR_COUNT);
-    setCwlWinShiny(DEFAULT_CWL_WIN_ORE.shiny);
-    setCwlWinGlowy(DEFAULT_CWL_WIN_ORE.glowy);
-    setCwlWinStarry(DEFAULT_CWL_WIN_ORE.starry);
-    setIncludeRaidMedals(true);
-    setInvShinyInput("0");
-    setInvGlowyInput("0");
-    setInvStarryInput("0");
-    setIncludeFutureEpics(true);
-    setHasEventPass(false);
-    setHasEventMedals(false);
-  };
+  const currentThCap = TH_CAPS[thLevel] ?? TH_CAPS[18];
+  const starBonusOre = useMemo(() => getStarBonusOreByTh(thLevel), [thLevel]);
 
-  const currentThMeta = useMemo(
-    () => TH_META_BY_LEVEL[thLevel] ?? TH_META_BY_LEVEL[19],
-    [thLevel]
+  const inventory: OreCost = useMemo(
+    () => ({
+      shiny: Math.max(0, parseInt(invShinyInput, 10) || 0),
+      glowy: Math.max(0, parseInt(invGlowyInput, 10) || 0),
+      starry: Math.max(0, parseInt(invStarryInput, 10) || 0),
+    }),
+    [invShinyInput, invGlowyInput, invStarryInput]
   );
 
-  // Parse inventory inputs (empty or invalid string defaults to 0)
-  const inventory: OreCost = useMemo(() => {
-    const s = parseInt(invShinyInput.replace(/\D/g, ""), 10);
-    const g = parseInt(invGlowyInput.replace(/\D/g, ""), 10);
-    const y = parseInt(invStarryInput.replace(/\D/g, ""), 10);
-    return {
-      shiny: isNaN(s) ? 0 : s,
-      glowy: isNaN(g) ? 0 : g,
-      starry: isNaN(y) ? 0 : y,
-    };
-  }, [invShinyInput, invGlowyInput, invStarryInput]);
-
-  // Compute exact equipment deficit synced with currentThMeta (smithCap)
+  // Compute player's equipment ore deficit
   const activeDeficitAndItems = useMemo(() => {
-    if (!importedPlayer) {
+    const eqSource = importedPlayer?.heroEquipment ?? [];
+    if (eqSource.length === 0) {
       return {
-        deficit: currentThMeta.deficit,
-        items: [],
+        deficit: { shiny: 0, glowy: 0, starry: 0 },
+        items: [] as Array<{
+          name: string;
+          level: number;
+          targetLevel: number;
+          rarity: "Common" | "Epic" | "Legendary";
+          shiny: number;
+          glowy: number;
+          starry: number;
+        }>,
       };
     }
-
-    const eqSource =
-      importedPlayer.heroEquipment && importedPlayer.heroEquipment.length > 0
-        ? importedPlayer.heroEquipment
-        : importedPlayer.heroes.flatMap((h) => h.equipment || []);
 
     let totalShiny = 0;
     let totalGlowy = 0;
     let totalStarry = 0;
 
-    const itemBreakdowns: Array<{
+    const items: Array<{
       name: string;
       level: number;
       targetLevel: number;
-      isEpic: boolean;
-      isLegendary: boolean;
+      rarity: "Common" | "Epic" | "Legendary";
       shiny: number;
       glowy: number;
       starry: number;
@@ -450,100 +321,125 @@ export default function OreCalculatorView({
     for (const eq of eqSource) {
       const rarity = detectEquipmentRarity(eq.maxLevel);
       if (!rarity) continue;
-      const isLegendary = rarity === "Legendary";
-      const isEpic = rarity === "Epic";
-      const capForTh = isLegendary
-        ? Math.min(33, currentThMeta.epicMax + 6)
-        : isEpic
-        ? currentThMeta.epicMax
-        : currentThMeta.commonMax;
+      const capForTh =
+        rarity === "Legendary"
+          ? currentThCap.legendaryMax
+          : rarity === "Epic"
+          ? currentThCap.epicMax
+          : currentThCap.commonMax;
       const d = computeEquipmentUpgradeCost(rarity, eq.level, capForTh);
 
       totalShiny += d.shiny;
       totalGlowy += d.glowy;
       totalStarry += d.starry;
 
-      itemBreakdowns.push({
+      items.push({
         name: eq.name,
         level: eq.level,
         targetLevel: capForTh,
-        isEpic,
-        isLegendary,
+        rarity,
         shiny: d.shiny,
         glowy: d.glowy,
         starry: d.starry,
       });
     }
 
+    // Sort: Legendary -> Epic -> Common, then remaining starry/glowy descending
+    const rank = (r: "Common" | "Epic" | "Legendary") =>
+      r === "Legendary" ? 2 : r === "Epic" ? 1 : 0;
+    items.sort(
+      (a, b) => rank(b.rarity) - rank(a.rarity) || b.starry - a.starry || b.glowy - a.glowy
+    );
+
     return {
-      deficit: {
-        shiny: totalShiny,
-        glowy: totalGlowy,
-        starry: totalStarry,
-      },
-      items: itemBreakdowns,
+      deficit: { shiny: totalShiny, glowy: totalGlowy, starry: totalStarry },
+      items,
     };
-  }, [importedPlayer, currentThMeta]);
+  }, [importedPlayer, currentThCap]);
 
-  const effectiveDeficit = activeDeficitAndItems.deficit;
+  const singleEventOre = useMemo(() => {
+    if (eventType === "craft") {
+      return computeCraftEventOre(thLevel, hasEventPass);
+    }
+    if (eventType === "custom") {
+      return customEventOre;
+    }
+    return computeSingleEventOre(hasEventPass, hasEventMedals);
+  }, [eventType, thLevel, hasEventPass, hasEventMedals, customEventOre]);
 
-  const selectedLeagueTier = useMemo(
-    () => getLeagueTierById(leagueTierId),
-    [leagueTierId]
-  );
-
-  const effectiveCwWinCount = Math.min(monthlyCwCount, cwWinCount);
-  const cwLosses = Math.max(0, monthlyCwCount - effectiveCwWinCount);
-
-  const cwWinReward = useMemo(
-    () => ({ shiny: cwWinShiny, glowy: cwWinGlowy, starry: cwWinStarry }),
-    [cwWinShiny, cwWinGlowy, cwWinStarry]
-  );
   const cwLossReward = useMemo(() => computeCwLossOre(cwWinReward), [cwWinReward]);
+  const cwlLossReward = useMemo(() => computeCwlLossOre(cwlWinReward), [cwlWinReward]);
 
-  const cwMonthlyIncome = useMemo(
-    () => ({
-      shiny:
-        effectiveCwWinCount * cwWinReward.shiny + cwLosses * cwLossReward.shiny,
-      glowy:
-        effectiveCwWinCount * cwWinReward.glowy + cwLosses * cwLossReward.glowy,
-      starry:
-        effectiveCwWinCount * cwWinReward.starry +
-        cwLosses * cwLossReward.starry,
-    }),
-    [effectiveCwWinCount, cwLosses, cwWinReward, cwLossReward]
-  );
+  const monthlyIncome = useMemo(() => {
+    const cwWins = Math.min(monthlyCwCount, cwWinCount);
+    const cwLosses = Math.max(0, monthlyCwCount - cwWins);
+    const cwlWins = participatesCwl ? cwlWinCount : 0;
+    const cwlLosses = participatesCwl ? Math.max(0, CWL_WAR_COUNT - cwlWins) : 0;
+    // Events are still bi-monthly (0.5 events / month average)
+    const eventsPerMonth = 0.5;
 
-  const cwlLosses = Math.max(0, CWL_WAR_COUNT - cwlWinCount);
-  const cwlWinReward = useMemo(
-    () => ({ shiny: cwlWinShiny, glowy: cwlWinGlowy, starry: cwlWinStarry }),
-    [cwlWinShiny, cwlWinGlowy, cwlWinStarry]
-  );
-  const cwlLossReward = useMemo(
-    () => computeCwlLossOre(cwlWinReward),
-    [cwlWinReward]
-  );
-  const cwlMonthlyIncome = useMemo(
-    () => ({
-      shiny: cwlWinCount * cwlWinReward.shiny + cwlLosses * cwlLossReward.shiny,
-      glowy: cwlWinCount * cwlWinReward.glowy + cwlLosses * cwlLossReward.glowy,
-      starry:
-        cwlWinCount * cwlWinReward.starry + cwlLosses * cwlLossReward.starry,
-    }),
-    [cwlWinCount, cwlLosses, cwlWinReward, cwlLossReward]
-  );
+    const star: OreCost = {
+      shiny: starBonusOre.shiny * 30,
+      glowy: starBonusOre.glowy * 30,
+      starry: starBonusOre.starry * 30,
+    };
+    const cw: OreCost = {
+      shiny: cwWins * cwWinReward.shiny + cwLosses * cwLossReward.shiny,
+      glowy: cwWins * cwWinReward.glowy + cwLosses * cwLossReward.glowy,
+      starry: cwWins * cwWinReward.starry + cwLosses * cwLossReward.starry,
+    };
+    const cwl: OreCost = {
+      shiny: cwlWins * cwlWinReward.shiny + cwlLosses * cwlLossReward.shiny,
+      glowy: cwlWins * cwlWinReward.glowy + cwlLosses * cwlLossReward.glowy,
+      starry: cwlWins * cwlWinReward.starry + cwlLosses * cwlLossReward.starry,
+    };
+    const raid: OreCost = includeRaidMedals
+      ? {
+          shiny: 0,
+          glowy: Math.round((WEEKLY_RAID_MEDALS_ORE.glowy * 30) / 7),
+          starry: Number(((WEEKLY_RAID_MEDALS_ORE.starry * 30) / 7).toFixed(1)),
+        }
+      : { shiny: 0, glowy: 0, starry: 0 };
+    const events: OreCost = {
+      shiny: Math.round(singleEventOre.shiny * eventsPerMonth),
+      glowy: Math.round(singleEventOre.glowy * eventsPerMonth),
+      starry: Math.round(singleEventOre.starry * eventsPerMonth),
+    };
 
-  const singleEventOre = useMemo(
-    () => computeSingleEventOre(hasEventPass, hasEventMedals),
-    [hasEventPass, hasEventMedals]
-  );
-
-  // Full Simulation Configuration
-  const simulationSettings: SimulationOreSettings = useMemo(() => {
     return {
-      leagueTierId,
+      star,
+      cw,
+      cwl,
+      raid,
+      events,
+      total: {
+        shiny: star.shiny + cw.shiny + cwl.shiny + raid.shiny + events.shiny,
+        glowy: star.glowy + cw.glowy + cwl.glowy + raid.glowy + events.glowy,
+        starry: Number(
+          (star.starry + cw.starry + cwl.starry + raid.starry + events.starry).toFixed(1)
+        ),
+      },
+    };
+  }, [
+    starBonusOre,
+    monthlyCwCount,
+    cwWinCount,
+    cwWinReward,
+    cwLossReward,
+    participatesCwl,
+    cwlWinCount,
+    cwlWinReward,
+    cwlLossReward,
+    includeRaidMedals,
+    singleEventOre,
+  ]);
+
+  const simulationSettings: SimulationOreSettings = useMemo(
+    () => ({
+      townHallLevel: thLevel,
+      leagueTierId: DEFAULT_LEAGUE_TIER_ID,
       monthlyCwCount,
-      cwWinCount: effectiveCwWinCount,
+      cwWinCount,
       cwWinReward,
       participatesCwl,
       cwlWinCount,
@@ -551,1261 +447,793 @@ export default function OreCalculatorView({
       includeRaidMedals,
       inventory,
       includeFutureEpics,
+      eventType,
       hasEventPass,
       hasEventMedals,
-    };
-  }, [
-    leagueTierId,
-    monthlyCwCount,
-    effectiveCwWinCount,
-    cwWinReward,
-    participatesCwl,
-    cwlWinCount,
-    cwlWinReward,
-    includeRaidMedals,
-    inventory,
-    includeFutureEpics,
-    hasEventPass,
-    hasEventMedals,
-  ]);
-
-  // Execute 3 Scenarios Simulation with active locale
-  const scenarios = useMemo(() => {
-    return simulateAllOreScenarios(
-      effectiveDeficit,
-      simulationSettings,
-      new Date(),
-      locale
-    );
-  }, [effectiveDeficit, simulationSettings, locale]);
-
-  const estimated = scenarios.estimated;
-  const minScenario = scenarios.min;
-  const maxScenario = scenarios.max;
-
-  const showCwConflictWarning = participatesCwl && monthlyCwCount > 10;
-
-  const netNeeded = estimated.netNeeded;
-  const isCompletedToday = estimated.isCompletedToday;
-  const bottleneckOreType = estimated.bottleneckOre;
-
-  const bottleneckLabel = {
-    starry: t.ore.starryFull,
-    glowy: t.ore.glowyFull,
-    shiny: t.ore.shinyFull,
-  }[bottleneckOreType];
-
-  const maxBottleneckDays = Math.max(
-    1,
-    estimated.daysShiny,
-    estimated.daysGlowy,
-    estimated.daysStarry
+      customEventOre,
+    }),
+    [
+      thLevel,
+      monthlyCwCount,
+      cwWinCount,
+      cwWinReward,
+      participatesCwl,
+      cwlWinCount,
+      cwlWinReward,
+      includeRaidMedals,
+      inventory,
+      includeFutureEpics,
+      eventType,
+      hasEventPass,
+      hasEventMedals,
+      customEventOre,
+    ]
   );
 
-  const oreProgressRows: Array<{
-    key: OreKind;
-    label: string;
-    days: number;
-  }> = [
-    {
-      key: "shiny",
-      label: t.ore.shiny,
-      days: estimated.daysShiny,
-    },
-    {
-      key: "glowy",
-      label: t.ore.glowy,
-      days: estimated.daysGlowy,
-    },
-    {
-      key: "starry",
-      label: t.ore.starry,
-      days: estimated.daysStarry,
-    },
+  const scenarios = useMemo(
+    () =>
+      simulateAllOreScenarios(
+        activeDeficitAndItems.deficit,
+        simulationSettings,
+        new Date(),
+        locale === "tr" ? "tr" : "en"
+      ),
+    [activeDeficitAndItems.deficit, simulationSettings, locale]
+  );
+
+  const est = scenarios.estimated;
+  const hasPlayer = Boolean(importedPlayer && activeDeficitAndItems.items.length > 0);
+
+  const handleReset = () => {
+    setThLevel(importedPlayer?.townHallLevel ? Math.min(19, Math.max(8, importedPlayer.townHallLevel)) : 18);
+    setInvShinyInput("0");
+    setInvGlowyInput("0");
+    setInvStarryInput("0");
+    setIncludeRaidMedals(true);
+    setMonthlyCwCount(DEFAULT_CW_WARS_MONTHLY);
+    setCwWinCount(DEFAULT_CW_WARS_MONTHLY);
+    setCwWinReward({ ...DEFAULT_CW_WIN_ORE });
+    setParticipatesCwl(true);
+    setCwlWinCount(CWL_WAR_COUNT);
+    setCwlWinReward({ ...DEFAULT_CWL_WIN_ORE });
+    setEventType("craft");
+    setHasEventPass(false);
+    setHasEventMedals(false);
+    setCustomEventOre({ shiny: 5000, glowy: 400, starry: 20 });
+    setIncludeFutureEpics(false);
+  };
+
+  const eventTypeOptions: { value: EventTypeKind; label: string }[] = [
+    { value: "craft", label: isTr ? "Craft Etkinliği" : "Craft Event" },
+    { value: "medal", label: isTr ? "Madalya Etkinliği" : "Medal Event" },
+    { value: "custom", label: isTr ? "Özel" : "Custom" },
   ];
 
-  const smithCapLabel = `${t.ore.smithCap}: ${t.ore.commonRarity} Lv.${currentThMeta.commonMax} / ${t.ore.epicRarity} Lv.${currentThMeta.epicMax}`;
-
-  const inventoryFields: Array<{
-    key: OreKind;
-    label: string;
-    value: string;
-    onChange: (v: string) => void;
-  }> = [
-    { key: "shiny", label: t.ore.shiny, value: invShinyInput, onChange: setInvShinyInput },
-    { key: "glowy", label: t.ore.glowy, value: invGlowyInput, onChange: setInvGlowyInput },
-    { key: "starry", label: t.ore.starry, value: invStarryInput, onChange: setInvStarryInput },
-  ];
-
-  const cwRewardFields: Array<{
-    key: OreKind;
-    label: string;
-    value: number;
-    onChange: (v: number) => void;
-  }> = [
-    { key: "shiny", label: t.ore.shiny, value: cwWinShiny, onChange: setCwWinShiny },
-    { key: "glowy", label: t.ore.glowy, value: cwWinGlowy, onChange: setCwWinGlowy },
-    { key: "starry", label: t.ore.starry, value: cwWinStarry, onChange: setCwWinStarry },
-  ];
-
-  const cwlRewardFields: Array<{
-    key: OreKind;
-    label: string;
-    value: number;
-    onChange: (v: number) => void;
-  }> = [
-    { key: "shiny", label: t.ore.shiny, value: cwlWinShiny, onChange: setCwlWinShiny },
-    { key: "glowy", label: t.ore.glowy, value: cwlWinGlowy, onChange: setCwlWinGlowy },
-    { key: "starry", label: t.ore.starry, value: cwlWinStarry, onChange: setCwlWinStarry },
-  ];
-
-  const netNeedCards: Array<{
-    key: OreKind;
-    label: string;
-    dailyRateText: string;
-    netAmount: number;
-    totalAmount: number;
-  }> = [
-    {
-      key: "shiny",
-      label: t.ore.shiny,
-      dailyRateText: `+${fmtNum(estimated.dailyRates.shiny)}${t.ore.perDay}`,
-      netAmount: netNeeded.shiny,
-      totalAmount: estimated.totalNeeded.shiny,
-    },
-    {
-      key: "glowy",
-      label: t.ore.glowy,
-      dailyRateText: `+${fmtNum(estimated.dailyRates.glowy)}${t.ore.perDay}`,
-      netAmount: netNeeded.glowy,
-      totalAmount: estimated.totalNeeded.glowy,
-    },
-    {
-      key: "starry",
-      label: t.ore.starry,
-      dailyRateText: `+${fmtDec(estimated.dailyRates.starry, 1)}${t.ore.perDay}`,
-      netAmount: netNeeded.starry,
-      totalAmount: estimated.totalNeeded.starry,
-    },
-  ];
-
-  const incomeRows: Array<{
-    id: string;
-    visible: boolean;
-    dimmed?: boolean;
-    dotClass: string;
-    label: string;
-    cadence: string;
-    cadenceClass: string;
-    shinyPrimary: string;
-    shinySub?: string;
-    shinyMuted?: boolean;
-    glowyPrimary: string;
-    glowySub?: string;
-    starryPrimary: string;
-    starrySub?: string;
-  }> = [
-    {
-      id: "starBonus",
-      visible: true,
-      dotClass: "bg-sky-400",
-      label: `${t.ore.dailyStarBonus} (${
-        locale === "tr" ? selectedLeagueTier.nameTr : selectedLeagueTier.name
-      })`,
-      cadence: isTr ? "Günlük" : "Daily",
-      cadenceClass: "ui-pill text-[var(--ui-text-green)]",
-      shinyPrimary: `+${fmtNum(selectedLeagueTier.dailyShiny)} ${t.ore.perDay}`,
-      glowyPrimary: `+${fmtNum(selectedLeagueTier.dailyGlowy)} ${t.ore.perDay}`,
-      starryPrimary: `+${fmtNum(selectedLeagueTier.dailyStarry)} ${t.ore.perDay}`,
-    },
-    {
-      id: "cw",
-      visible: true,
-      dotClass: "bg-amber-400",
-      label: `${t.ore.cwRow} (${fmtTemplate(t.ore.warsPerMonth, {
-        count: monthlyCwCount,
-      })} • ${fmtTemplate(t.ore.warRecord, {
-        wins: effectiveCwWinCount,
-        losses: cwLosses,
-      })})`,
-      cadence: isTr ? "Aylık Ort." : "Monthly Avg",
-      cadenceClass: "ui-pill text-[var(--ui-text-gold)]",
-      shinyPrimary: `~+${fmtNum(Math.round(cwMonthlyIncome.shiny / 30))} ${t.ore.perDay}`,
-      glowyPrimary: `~+${fmtNum(Math.round(cwMonthlyIncome.glowy / 30))} ${t.ore.perDay}`,
-      starryPrimary: `~+${fmtDec(cwMonthlyIncome.starry / 30, 1)} ${t.ore.perDay}`,
-    },
-    {
-      id: "cwl",
-      visible: participatesCwl,
-      dotClass: "bg-[var(--ui-text-gold)]",
-      label: `${t.ore.cwlRow} (${fmtTemplate(t.ore.warRecord, {
-        wins: cwlWinCount,
-        losses: cwlLosses,
-      })})`,
-      cadence: isTr ? "Lig Savaşları" : "League Wars",
-      cadenceClass: "ui-pill text-[var(--ui-text-muted)]",
-      shinyPrimary: `~+${fmtNum(Math.round(cwlMonthlyIncome.shiny / 30))} ${t.ore.perDay}`,
-      glowyPrimary: `~+${fmtNum(Math.round(cwlMonthlyIncome.glowy / 30))} ${t.ore.perDay}`,
-      starryPrimary: `~+${fmtDec(cwlMonthlyIncome.starry / 30, 1)} ${t.ore.perDay}`,
-    },
-    {
-      id: "raid",
-      visible: includeRaidMedals,
-      dotClass: "bg-[var(--game-btn-green-mid)]",
-      label: t.ore.raidRow,
-      cadence: isTr ? "Haftalık" : "Weekly",
-      cadenceClass: "ui-pill text-[var(--ui-text-green)]",
-      shinyPrimary: `0 ${t.ore.perDay}`,
-      shinyMuted: true,
-      glowyPrimary: `+${fmtDec(WEEKLY_RAID_MEDALS_ORE.glowy / 7, 1)} ${t.ore.perDay}`,
-      glowySub: `(+${fmtNum(WEEKLY_RAID_MEDALS_ORE.glowy)})`,
-      starryPrimary: `+${fmtDec(WEEKLY_RAID_MEDALS_ORE.starry / 7, 1)} ${t.ore.perDay}`,
-      starrySub: `(+${fmtNum(WEEKLY_RAID_MEDALS_ORE.starry)})`,
-    },
-    {
-      id: "events",
-      visible: true,
-      dimmed: !includeFutureEpics,
-      dotClass: "bg-orange-400",
-      label: `${t.ore.eventRow}${
-        !includeFutureEpics ? ` (${isTr ? "Kapalı" : "Disabled"})` : ""
-      }`,
-      cadence: isTr ? "2 Ayda 1" : "Bi-Monthly",
-      cadenceClass: "ui-pill text-orange-400",
-      shinyPrimary: includeFutureEpics ? `+${fmtNum(singleEventOre.shiny)}` : "0",
-      shinySub: includeFutureEpics
-        ? `~+${fmtNum(Math.round(singleEventOre.shiny / 60))} ${t.ore.perDay}`
-        : undefined,
-      glowyPrimary: includeFutureEpics ? `+${fmtNum(singleEventOre.glowy)}` : "0",
-      glowySub: includeFutureEpics
-        ? `~+${fmtDec(singleEventOre.glowy / 60, 1)} ${t.ore.perDay}`
-        : undefined,
-      starryPrimary: includeFutureEpics ? `+${fmtNum(singleEventOre.starry)}` : "0",
-      starrySub: includeFutureEpics
-        ? `~+${fmtDec(singleEventOre.starry / 60, 1)} ${t.ore.perDay}`
-        : undefined,
-    },
-  ];
-
-  const visibleIncomeRows = incomeRows.filter((row) => row.visible);
-
-  const inputBaseClass =
-    "ui-input w-full min-h-[44px] px-3 py-2 font-sans font-semibold text-base tabular-nums focus:outline-none focus:border-[var(--ui-text-gold)] transition-colors";
-
-  const cwFrequencyPresets = [
-    { label: isTr ? "Sürekli" : "Always", wars: 15 },
-    { label: isTr ? "Haftada 2" : "2x / Week", wars: 8 },
-    { label: isTr ? "Haftada 1" : "1x / Week", wars: 4 },
-  ];
+  const bottleneckLabel =
+    est.bottleneckOre === "starry"
+      ? isTr
+        ? "Yıldızlı"
+        : "Starry"
+      : est.bottleneckOre === "glowy"
+      ? isTr
+        ? "Işıltılı"
+        : "Glowy"
+      : isTr
+      ? "Parlak"
+      : "Shiny";
 
   return (
-    <div className="w-full text-[var(--ui-text-main)] font-sans">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* ==================================================================
-            SAÄ ÃœST (Desktop) / Ä°LK (Mobile): TH11-TH18 SEÃ‡Ä°CÄ° & CEVHER SONUÃ‡ KARTI
-            ================================================================== */}
-        <div className="order-1 lg:order-none lg:col-span-7 lg:col-start-6 lg:row-start-1 space-y-4 min-w-0">
-          {/* TH11-TH18 Selector Bar */}
-          <div className="ui-panel p-3.5 sm:p-4 space-y-3">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="ui-well w-10 h-10 flex items-center justify-center shrink-0">
-                  <div className="flex items-center -space-x-1">
-                    <ShinyOreIcon className="w-3.5 h-3.5" />
-                    <GlowyOreIcon className="w-3.5 h-3.5" />
-                    <StarryOreIcon className="w-3.5 h-3.5" />
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <h1 className="font-game font-extrabold text-base sm:text-lg text-[var(--ui-text-main)] tracking-tight leading-tight truncate">
-                    {t.ore.title}
-                  </h1>
-                  <p className="text-xs text-[var(--ui-text-muted)] truncate">
-                    {t.ore.targetTh} • {smithCapLabel}
-                  </p>
-                </div>
-              </div>
+    <div className="space-y-4">
+      {/* 1. Compact Header Strip */}
+      <div className="ui-panel p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-lg font-extrabold text-[var(--ui-text-main)]">
+              {isTr ? "Cevher Hesaplayıcı" : "Ore Calculator"}
+            </h2>
+            {importedPlayer && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--game-dark-box-dark)] border border-[var(--ui-text-green)]/40 text-[var(--ui-text-green)]">
+                <UserCheck className="w-3.5 h-3.5" />
+                {importedPlayer.name} ({importedPlayer.tag})
+                {onClearImportedPlayer && (
+                  <button
+                    type="button"
+                    onClick={onClearImportedPlayer}
+                    className="ml-1 hover:text-[var(--ui-text-main)]"
+                    aria-label={isTr ? "Oyuncuyu temizle" : "Clear player"}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[var(--ui-text-muted)] flex items-center gap-1.5">
+            <Info className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+            {isTr
+              ? "Günlük yıldız bonusu cevherleri artık lig yerine belediye (TH) seviyesine göre gelir (Kasım 2026 wiki)."
+              : "Daily Star Bonus ores now scale by Town Hall level instead of League (Nov 2026 wiki)."}
+          </p>
+        </div>
 
-              {importedPlayer && (
-                <div className="ui-pill inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold text-[var(--ui-text-green)] tabular-nums">
-                  <UserCheck size={13} className="shrink-0" />
-                  <span className="truncate max-w-[160px]">
-                    {importedPlayer.name}
-                  </span>
-                  <span>• TH{importedPlayer.townHallLevel}</span>
-                </div>
-              )}
+        <button
+          type="button"
+          onClick={handleReset}
+          className="ui-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold shrink-0 self-start sm:self-center"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          {isTr ? "Sıfırla" : "Reset"}
+        </button>
+      </div>
+
+      {/* 2. Summary KPI Row (3 Basic Cards) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Remaining Deficit */}
+        <div className="ui-panel p-4 flex flex-col justify-between gap-2.5">
+          <div className="text-xs font-bold uppercase tracking-wide text-[var(--ui-text-muted)]">
+            {isTr ? "Kalan Cevher İhtiyacı" : "Remaining Ore Needed"}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <OreBadge type="shiny" amount={est.netNeeded.shiny} />
+            <OreBadge type="glowy" amount={est.netNeeded.glowy} />
+            <OreBadge type="starry" amount={est.netNeeded.starry} />
+          </div>
+          <div className="text-[11px] text-[var(--ui-text-muted)]">
+            {hasPlayer
+              ? isTr
+                ? `TH${thLevel} tavanına göre (${activeDeficitAndItems.items.length} ekipman)`
+                : `Based on TH${thLevel} caps (${activeDeficitAndItems.items.length} items)`
+              : isTr
+              ? "Hesaplama için Oyuncu sekmesinden profil ara."
+              : "Search a player profile to auto-fill equipment deficit."}
+          </div>
+        </div>
+
+        {/* Monthly Income */}
+        <div className="ui-panel p-4 flex flex-col justify-between gap-2.5">
+          <div className="text-xs font-bold uppercase tracking-wide text-[var(--ui-text-muted)]">
+            {isTr ? "Aylık Tahmini Gelir" : "Estimated Monthly Income"}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <OreBadge type="shiny" amount={monthlyIncome.total.shiny} />
+            <OreBadge type="glowy" amount={monthlyIncome.total.glowy} />
+            <OreBadge type="starry" amount={fmtDec(monthlyIncome.total.starry, 1)} />
+          </div>
+          <div className="text-[11px] text-[var(--ui-text-muted)] tabular-nums">
+            {isTr
+              ? `Günlük ort: ${fmtNum(Math.round(monthlyIncome.total.shiny / 30))} / ${fmtNum(Math.round(monthlyIncome.total.glowy / 30))} / ${fmtDec(monthlyIncome.total.starry / 30, 1)}`
+              : `Daily avg: ${fmtNum(Math.round(monthlyIncome.total.shiny / 30))} / ${fmtNum(Math.round(monthlyIncome.total.glowy / 30))} / ${fmtDec(monthlyIncome.total.starry / 30, 1)}`}
+          </div>
+        </div>
+
+        {/* Estimated Completion */}
+        <div className="ui-panel p-4 flex flex-col justify-between gap-2.5">
+          <div className="text-xs font-bold uppercase tracking-wide text-[var(--ui-text-muted)]">
+            {isTr ? "Tahmini Tamamlanma" : "Estimated Completion"}
+          </div>
+          <div>
+            <div className="text-lg font-extrabold text-[var(--ui-text-gold)] tabular-nums leading-tight">
+              {est.isCompletedToday
+                ? isTr
+                  ? "Bugün Hazır"
+                  : "Complete Today"
+                : est.targetDateStr}
+            </div>
+            {!est.isCompletedToday && (
+              <div className="text-xs font-semibold text-[var(--ui-text-main)] mt-0.5 tabular-nums">
+                {fmtNum(est.daysToComplete)} {isTr ? "gün" : "days"} ·{" "}
+                <span className="text-[var(--ui-text-muted)]">
+                  {isTr ? "Darboğaz" : "Bottleneck"}: {bottleneckLabel}
+                </span>
+              </div>
+            )}
+          </div>
+          {!est.isCompletedToday && (
+            <div className="text-[11px] text-[var(--ui-text-muted)] tabular-nums">
+              {isTr ? "Aralık" : "Range"}: {fmtNum(scenarios.min.daysToComplete)}–
+              {fmtNum(scenarios.max.daysToComplete)} {isTr ? "gün" : "days"}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 3. Basic 2-Column Settings Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Left Column: Core Sources */}
+        <div className="ui-panel p-4 space-y-4">
+          {/* Town Hall & Daily Star Bonus */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-extrabold text-[var(--ui-text-main)] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[var(--ui-text-gold)]" />
+                {isTr ? "Belediye & Günlük Yıldız Bonusu" : "Town Hall & Star Bonus"}
+              </span>
+
+              {/* Custom Themed Dropdown (matches warm dark-brown Clash palette) */}
+              <div ref={thDropdownRef} className="relative">
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={thDropdownOpen}
+                  onClick={() => setThDropdownOpen((o) => !o)}
+                  className="ui-well px-3 py-1.5 text-sm font-extrabold text-[var(--ui-text-main)] bg-[var(--game-dark-box-dark)] hover:border-[var(--ui-text-gold)] inline-flex items-center gap-2 min-w-[82px] justify-between transition-colors cursor-pointer"
+                >
+                  <span>TH{thLevel}</span>
+                  <ChevronDown
+                    className={cn(
+                      "w-3.5 h-3.5 text-[var(--ui-text-muted)] transition-transform",
+                      thDropdownOpen && "rotate-180"
+                    )}
+                  />
+                </button>
+
+                {thDropdownOpen && (
+                  <div
+                    role="listbox"
+                    aria-label={isTr ? "Belediye seviyesi seç" : "Select Town Hall level"}
+                    className="absolute right-0 mt-1.5 w-36 max-h-60 overflow-y-auto rounded-lg border-2 border-[var(--ui-panel-border)] bg-[#2c1c12] shadow-2xl z-50 p-1 space-y-0.5"
+                  >
+                    {TH_LEVELS.map((lvl) => {
+                      const active = lvl === thLevel;
+                      return (
+                        <button
+                          key={lvl}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setThLevel(lvl);
+                            setThDropdownOpen(false);
+                          }}
+                          className={cn(
+                            "w-full px-3 py-1.5 rounded text-left text-xs font-extrabold flex items-center justify-between transition-colors cursor-pointer",
+                            active
+                              ? "bg-[var(--game-btn-gold-mid)] text-[#1c130b]"
+                              : "text-[var(--ui-text-main)] hover:bg-[#3e281b]"
+                          )}
+                        >
+                          <span>TH{lvl}</span>
+                          <span
+                            className={cn(
+                              "text-[10px] tabular-nums font-bold",
+                              active ? "text-[#1c130b]/80" : "text-[var(--ui-text-muted)]"
+                            )}
+                          >
+                            +{getStarBonusOreByTh(lvl).starry}★
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1.5">
-              {TH_LEVELS.map((lvl) => {
-                const isActive = thLevel === lvl;
-                return (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => setThLevel(lvl)}
-                    className={cn(
-                      "min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-lg font-sans font-bold text-xs sm:text-sm tabular-nums transition-colors cursor-pointer flex items-center justify-center select-none border",
-                      isActive
-                        ? "game-btn-green text-white"
-                        : "ui-well text-[var(--ui-text-muted)] hover:text-[var(--ui-text-main)]"
-                    )}
-                  >
-                    TH{lvl}
-                  </button>
-                );
-              })}
+            <div className="ui-well p-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--ui-text-muted)]">
+                {isTr ? `TH${thLevel} Günlük Ödül:` : `TH${thLevel} Daily Reward:`}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <OreBadge type="shiny" amount={`+${fmtNum(starBonusOre.shiny)}`} />
+                <OreBadge type="glowy" amount={`+${fmtNum(starBonusOre.glowy)}`} />
+                <OreBadge type="starry" amount={`+${fmtNum(starBonusOre.starry)}`} />
+              </div>
             </div>
           </div>
 
-          {/* Ore Deficit & Completion Projection Card */}
-          <OreDeficitCard
-            thLevel={thLevel}
-            projectionTitle={t.ore.projectionTitle}
-            isCompletedToday={isCompletedToday}
-            completedTodayLabel={t.ore.completedToday}
-            completedTodayMessage={
+          <hr className="border-[var(--ui-panel-border)]" />
+
+          {/* Current Inventory */}
+          <div className="space-y-2">
+            <div className="text-sm font-extrabold text-[var(--ui-text-main)] flex items-center gap-2">
+              <Package className="w-4 h-4 text-sky-400" />
+              {isTr ? "Mevcut Cevher Stoğun" : "Current Ore Inventory"}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <label className="ui-well p-2 flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-sky-400 flex items-center gap-1">
+                  <ShinyOreIcon className="w-3.5 h-3.5" />
+                  {t.ore.shiny}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={invShinyInput}
+                  onChange={(e) => setInvShinyInput(e.target.value)}
+                  className="bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none w-full"
+                />
+              </label>
+              <label className="ui-well p-2 flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-orange-400 flex items-center gap-1">
+                  <GlowyOreIcon className="w-3.5 h-3.5" />
+                  {t.ore.glowy}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={invGlowyInput}
+                  onChange={(e) => setInvGlowyInput(e.target.value)}
+                  className="bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none w-full"
+                />
+              </label>
+              <label className="ui-well p-2 flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1">
+                  <StarryOreIcon className="w-3.5 h-3.5" />
+                  {t.ore.starry}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={invStarryInput}
+                  onChange={(e) => setInvStarryInput(e.target.value)}
+                  className="bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none w-full"
+                />
+              </label>
+            </div>
+          </div>
+
+          <hr className="border-[var(--ui-panel-border)]" />
+
+          {/* Raid Medals */}
+          <ToggleSwitch
+            checked={includeRaidMedals}
+            onChange={setIncludeRaidMedals}
+            label={isTr ? "Baskın Madalyaları" : "Raid Medals"}
+            sublabel={
               isTr
-                ? "Mevcut cevher envanteriniz tüm ekipman yükseltmelerini bugün tamamlamaya yetiyor!"
-                : "Your current ore inventory is enough to max all target equipment today!"
+                ? `Haftalık +${WEEKLY_RAID_MEDALS_ORE.glowy} Işıltılı, +${WEEKLY_RAID_MEDALS_ORE.starry} Yıldızlı`
+                : `Weekly +${WEEKLY_RAID_MEDALS_ORE.glowy} Glowy, +${WEEKLY_RAID_MEDALS_ORE.starry} Starry`
             }
-            completionSummaryText={fmtTemplate(t.ore.completionSummary, {
-              th: thLevel,
-              date: estimated.targetDateStr,
-            })}
-            bottleneckPrefix={t.ore.bottleneck}
-            bottleneckLabel={bottleneckLabel}
-            bottleneckBadgeLabel={t.ore.bottleneck.replace(":", "")}
-            bottleneckOreType={bottleneckOreType}
-            estimated={estimated}
-            minScenario={minScenario}
-            maxScenario={maxScenario}
-            daysUnit={t.ore.daysUnit}
-            targetDateLabel={isTr ? "Tamamlanma" : "Completion"}
-            smithCapLabel={smithCapLabel}
-            includeFutureEpics={includeFutureEpics}
-            futureEpicsBadgeText={`${
-              isTr ? "Gelecek Epikler Dahil" : "Includes Future Epics"
-            } (+${fmtNum(EPIC_FULL_MAX_COST.starry)} ★ / 2 ${isTr ? "ay" : "mo"})`}
-            progressTitle={
-              isTr
-                ? "Cevher Bazlı Tamamlama Süresi & Darboğaz"
-                : "Days to Max by Ore Type & Bottleneck"
-            }
-            progressHint={
-              isTr ? "En uzun süre darboğazı belirler" : "Longest track sets bottleneck"
-            }
-            maxBottleneckDays={maxBottleneckDays}
-            oreProgressRows={oreProgressRows.map((r) => ({
-              ...r,
-              netNeeded: netNeeded[r.key],
-              icon: renderOreIcon(r.key, "w-4 h-4"),
-            }))}
-            scenarioTitle={t.ore.scenarioTitle}
-            scenarioBestLabel={t.ore.scenarioBest}
-            scenarioEstimatedLabel={t.ore.scenarioExpected}
-            scenarioWorstLabel={t.ore.scenarioSlow}
-            netNeedTitle={t.ore.netNeedTitle}
-            netRemainingDesc={t.ore.netRemainingDesc}
-            netNeedCards={netNeedCards.map((c) => ({
-              ...c,
-              icon: renderOreIcon(c.key, "w-4 h-4"),
-            }))}
-            fmtNum={fmtNum}
           />
         </div>
 
-        {/* ==================================================================
-            SOL SÜTUN (Desktop) / İKİNCİ (Mobile): SİMÜLASYON AYARLARI
-            ================================================================== */}
-        <section className="order-2 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-1 lg:row-span-2 ui-panel overflow-hidden min-w-0">
-          <div className="ui-panel-header px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Settings size={16} className="text-[var(--ui-text-gold)] shrink-0" />
-              <h2 className="font-game font-extrabold text-sm sm:text-base text-[var(--ui-text-main)] truncate">
-                {t.ore.settingsTitle}
-              </h2>
+        {/* Right Column: Wars & Flexible Events */}
+        <div className="ui-panel p-4 space-y-4">
+          {/* Wars */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-extrabold text-[var(--ui-text-main)] flex items-center gap-2">
+                <Swords className="w-4 h-4 text-orange-400" />
+                {isTr ? "Klan Savaşı & CWL" : "Clan War & CWL"}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWarRewards((v) => !v)}
+                className="text-xs font-bold text-[var(--ui-text-muted)] hover:text-[var(--ui-text-gold)] inline-flex items-center gap-1"
+              >
+                {isTr ? "Ödülleri Düzenle" : "Edit Rewards"}
+                <ChevronDown
+                  className={cn("w-3.5 h-3.5 transition-transform", showWarRewards && "rotate-180")}
+                />
+              </button>
             </div>
-            <span className="ui-pill text-xs font-bold px-2.5 py-0.5 text-[var(--ui-text-muted)] tabular-nums shrink-0">
-              TH{thLevel}
-            </span>
-          </div>
 
-          <div className="divide-y divide-[var(--ui-panel-border)]">
-            {/* 1. Mevcut Cevher Envanteri */}
-            <div className="p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <SectionBadge num={1} />
-                  <Package size={15} className="text-[var(--ui-text-muted)]" />
-                  <span className="text-xs sm:text-sm font-bold text-[var(--ui-text-main)]">
-                    {t.ore.inventoryTitle}
-                  </span>
-                </div>
-                <span className="text-xs font-medium text-[var(--ui-text-muted)]">
-                  {t.ore.inventoryHint}
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="ui-well p-2.5 flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-[var(--ui-text-muted)]">
+                  {isTr ? "Aylık Savaş" : "Monthly Wars"} (0–{MAX_CW_WARS_MONTHLY})
                 </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {inventoryFields.map((field) => (
-                  <div key={field.key} className="space-y-1.5">
-                    <label
-                      className={cn(
-                        "flex items-center gap-1.5 text-xs font-bold",
-                        ORE_STYLES[field.key].textClass
-                      )}
-                    >
-                      {renderOreIcon(field.key, "w-3.5 h-3.5")}
-                      <span>{field.label}</span>
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={field.value}
-                      onChange={(e) => field.onChange(e.target.value)}
-                      placeholder="0"
-                      aria-label={`${t.ore.inventoryTitle} - ${field.label}`}
-                      className={inputBaseClass}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 2. Çok Oyunculu Lig + Günlük Oran Özeti */}
-            <div className="p-4 sm:p-5 space-y-3">
-              <div className="flex items-center gap-2">
-                <SectionBadge num={2} />
-                {selectedLeagueTier.iconSmall ? (
-                  <img
-                    src={selectedLeagueTier.iconSmall}
-                    alt={
-                      locale === "tr"
-                        ? selectedLeagueTier.nameTr
-                        : selectedLeagueTier.name
-                    }
-                    className="w-4 h-4 object-contain shrink-0"
-                  />
-                ) : (
-                  <img
-                    src="/icons/ui/trophy.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="w-4 h-4 object-contain shrink-0 select-none"
-                  />
-                )}
-                <label
-                  htmlFor="ore-league-select"
-                  className="text-xs sm:text-sm font-bold text-[var(--ui-text-main)]"
-                >
-                  {t.ore.leagueTitle}
-                </label>
-              </div>
-
-              <div className="relative">
-                <select
-                  id="ore-league-select"
-                  value={leagueTierId}
-                  onChange={(e) => setLeagueTierId(Number(e.target.value))}
-                  className="ui-input w-full min-h-[44px] px-3 py-2 pr-9 font-sans font-semibold text-base tabular-nums outline-none focus:border-[var(--ui-text-gold)] transition-colors cursor-pointer appearance-none"
-                >
-                  {LEAGUE_TIERS.map((tier) => {
-                    const tierLabel = locale === "tr" ? tier.nameTr : tier.name;
-                    return (
-                      <option
-                        key={tier.id}
-                        value={tier.id}
-                        className="bg-[var(--game-dark-box-dark)] text-[var(--ui-text-main)] font-sans"
-                      >
-                        {tier.isUnknown
-                          ? `${tierLabel} — 0 / 0 / 0`
-                          : `${tierLabel} (+${fmtNum(tier.dailyShiny)} / +${fmtNum(
-                              tier.dailyGlowy
-                            )} / +${fmtNum(tier.dailyStarry)})`}
-                      </option>
-                    );
-                  })}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[var(--ui-text-muted)]">
-                  <ChevronDown size={16} />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <OreBadge
-                  type="shiny"
-                  amount={`+${fmtNum(selectedLeagueTier.dailyShiny)}`}
-                  suffix={t.ore.perDay}
-                />
-                <OreBadge
-                  type="glowy"
-                  amount={`+${fmtNum(selectedLeagueTier.dailyGlowy)}`}
-                  suffix={t.ore.perDay}
-                />
-                <OreBadge
-                  type="starry"
-                  amount={`+${fmtNum(selectedLeagueTier.dailyStarry)}`}
-                  suffix={t.ore.perDay}
-                />
-              </div>
-            </div>
-
-            {/* 3. Klan Savaşı Segmented Presets, Slider & Galibiyet Kazancı */}
-            <div className="p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <SectionBadge num={3} />
-                  <Swords size={15} className="text-[var(--ui-text-muted)]" />
-                  <span className="text-xs sm:text-sm font-bold text-[var(--ui-text-main)]">
-                    {t.ore.cwTitle}
-                  </span>
-                </div>
-                <span className="ui-pill text-xs font-bold tabular-nums px-2.5 py-0.5 text-[var(--ui-text-main)]">
-                  {fmtTemplate(t.ore.warsPerMonth, { count: monthlyCwCount })}
-                </span>
-              </div>
-
-              {/* Frequency Segmented Buttons */}
-              <div className="grid grid-cols-3 gap-2">
-                {cwFrequencyPresets.map((preset) => {
-                  const isActive = monthlyCwCount === preset.wars;
-                  return (
-                    <button
-                      key={preset.wars}
-                      type="button"
-                      onClick={() => {
-                        setMonthlyCwCount(preset.wars);
-                        if (cwWinCount > preset.wars) setCwWinCount(preset.wars);
-                      }}
-                      className={cn(
-                        "min-h-[44px] px-2.5 py-2 rounded-lg font-sans font-bold text-xs transition-colors cursor-pointer select-none border",
-                        isActive
-                          ? "game-btn-green text-white"
-                          : "ui-well text-[var(--ui-text-muted)] hover:text-[var(--ui-text-main)]"
-                      )}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Monthly Wars Slider */}
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs font-semibold text-[var(--ui-text-muted)] gap-2">
-                  <label htmlFor="cw-monthly-slider">{t.ore.monthlyWars}</label>
-                  <span className="font-bold text-[var(--ui-text-main)] tabular-nums">
-                    {fmtTemplate(t.ore.warsPerMonth, { count: monthlyCwCount })}
-                  </span>
-                </div>
                 <input
-                  id="cw-monthly-slider"
-                  type="range"
-                  min="0"
+                  type="number"
+                  min={0}
                   max={MAX_CW_WARS_MONTHLY}
-                  step="1"
                   value={monthlyCwCount}
                   onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setMonthlyCwCount(val);
-                    if (cwWinCount > val) setCwWinCount(val);
+                    const next = Math.max(0, Math.min(MAX_CW_WARS_MONTHLY, Number(e.target.value) || 0));
+                    setMonthlyCwCount(next);
+                    if (cwWinCount > next) setCwWinCount(next);
                   }}
-                  className="w-full min-h-[44px] cursor-pointer accent-[var(--ui-text-gold)] bg-transparent"
+                  className="bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none"
                 />
-              </div>
-
-              {/* CW Wins Slider */}
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs font-semibold text-[var(--ui-text-muted)] gap-2">
-                  <label htmlFor="cw-wins-slider">{t.ore.warWins}</label>
-                  <span className="font-bold text-[var(--ui-text-main)] tabular-nums">
-                    {fmtTemplate(t.ore.warRecord, {
-                      wins: effectiveCwWinCount,
-                      losses: cwLosses,
-                    })}
-                  </span>
-                </div>
-                <input
-                  id="cw-wins-slider"
-                  type="range"
-                  min="0"
-                  max={monthlyCwCount}
-                  step="1"
-                  disabled={monthlyCwCount === 0}
-                  value={effectiveCwWinCount}
-                  onChange={(e) => setCwWinCount(Number(e.target.value))}
-                  className="w-full min-h-[44px] cursor-pointer accent-[var(--ui-text-gold)] bg-transparent disabled:opacity-45 disabled:cursor-not-allowed"
-                />
-              </div>
-
-              {/* Custom Per-War Ore Inputs */}
-              <div className="pt-2.5 border-t border-[var(--ui-panel-border)] space-y-2">
-                <span className="text-xs font-semibold text-[var(--ui-text-muted)] block">
-                  {t.ore.cwPerWinHint}
+              </label>
+              <label className="ui-well p-2.5 flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-[var(--ui-text-muted)]">
+                  {isTr ? "Savaş Galibiyeti" : "CW Wins"} (0–{monthlyCwCount})
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {cwRewardFields.map((field) => (
-                    <div key={field.key} className="space-y-1">
-                      <label
-                        className={cn(
-                          "flex items-center gap-1.5 text-xs font-bold",
-                          ORE_STYLES[field.key].textClass
-                        )}
-                      >
-                        {renderOreIcon(field.key, "w-3.5 h-3.5")}
-                        <span>{field.label}</span>
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={field.value}
-                        onChange={(e) =>
-                          field.onChange(Math.max(0, Number(e.target.value) || 0))
-                        }
-                        aria-label={`${t.ore.cwTitle} - ${field.label}`}
-                        className={inputBaseClass}
-                      />
-                    </div>
+                <input
+                  type="number"
+                  min={0}
+                  max={monthlyCwCount}
+                  value={cwWinCount}
+                  onChange={(e) =>
+                    setCwWinCount(Math.max(0, Math.min(monthlyCwCount, Number(e.target.value) || 0)))
+                  }
+                  className="bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex-1">
+                <ToggleSwitch
+                  checked={participatesCwl}
+                  onChange={setParticipatesCwl}
+                  label={isTr ? "CWL (7 Savaş)" : "CWL (7 Wars)"}
+                />
+              </div>
+              {participatesCwl && (
+                <label className="ui-well px-3 py-1.5 flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-bold text-[var(--ui-text-muted)]">
+                    {isTr ? "Galibiyet:" : "Wins:"}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={CWL_WAR_COUNT}
+                    value={cwlWinCount}
+                    onChange={(e) =>
+                      setCwlWinCount(Math.max(0, Math.min(CWL_WAR_COUNT, Number(e.target.value) || 0)))
+                    }
+                    className="w-10 bg-transparent text-sm font-extrabold text-[var(--ui-text-main)] tabular-nums text-center focus:outline-none"
+                  />
+                </label>
+              )}
+            </div>
+
+            {showWarRewards && (
+              <div className="ui-well p-3 space-y-2.5 text-xs">
+                <div className="font-bold text-[var(--ui-text-muted)]">
+                  {isTr ? "Galibiyet Başına Savaş Ödülü (CW)" : "CW Reward per Win"}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["shiny", "glowy", "starry"] as const).map((k) => (
+                    <input
+                      key={k}
+                      type="number"
+                      min={0}
+                      value={cwWinReward[k]}
+                      onChange={(e) =>
+                        setCwWinReward((prev) => ({
+                          ...prev,
+                          [k]: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      aria-label={`CW ${k}`}
+                      className="bg-[var(--game-dark-box-dark)] border border-[var(--ui-panel-border)] rounded px-2 py-1 text-xs font-bold text-[var(--ui-text-main)] tabular-nums"
+                    />
+                  ))}
+                </div>
+                <div className="font-bold text-[var(--ui-text-muted)] pt-1">
+                  {isTr ? "Galibiyet Başına CWL Ödülü" : "CWL Reward per Win"}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["shiny", "glowy", "starry"] as const).map((k) => (
+                    <input
+                      key={k}
+                      type="number"
+                      min={0}
+                      value={cwlWinReward[k]}
+                      onChange={(e) =>
+                        setCwlWinReward((prev) => ({
+                          ...prev,
+                          [k]: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      aria-label={`CWL ${k}`}
+                      className="bg-[var(--game-dark-box-dark)] border border-[var(--ui-panel-border)] rounded px-2 py-1 text-xs font-bold text-[var(--ui-text-main)] tabular-nums"
+                    />
                   ))}
                 </div>
               </div>
+            )}
+          </div>
+
+          <hr className="border-[var(--ui-panel-border)]" />
+
+          {/* Bi-monthly Events (variable rewards: Craft vs Medal vs Custom) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="text-sm font-extrabold text-[var(--ui-text-main)] flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-[var(--ui-text-gold)]" />
+                {isTr ? "Etkinlikler (2 Ayda Bir)" : "Events (Bi-Monthly)"}
+              </div>
+              <span className="text-[11px] text-[var(--ui-text-muted)]">
+                {isTr ? "Miktar etkinliğe göre değişir" : "Ore varies by event type"}
+              </span>
             </div>
 
-            {/* 4. CWL Katılım & Ödül Düzenle */}
-            <div className="p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <SectionBadge num={4} />
-                  <img
-                    src="/icons/ui/trophy.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="w-4 h-4 object-contain shrink-0 select-none"
-                  />
-                  <span className="text-xs sm:text-sm font-bold text-[var(--ui-text-main)]">
-                    {t.ore.cwlTitle}
-                  </span>
-                </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {eventTypeOptions.map((opt) => (
                 <button
+                  key={opt.value}
                   type="button"
-                  role="switch"
-                  aria-checked={participatesCwl}
-                  onClick={() => setParticipatesCwl(!participatesCwl)}
-                  className="min-h-[44px] px-2 inline-flex items-center gap-2 cursor-pointer select-none"
+                  onClick={() => setEventType(opt.value)}
+                  className={cn(
+                    "px-2 py-1.5 rounded text-xs font-bold border transition-colors",
+                    eventType === opt.value
+                      ? "bg-[var(--game-btn-gold-mid)] border-[var(--ui-text-gold)] text-[#1c130b]"
+                      : "bg-[var(--game-dark-box-dark)] border-[var(--ui-panel-border)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text-main)]"
+                  )}
                 >
-                  <span
-                    className={cn(
-                      "text-xs font-bold",
-                      participatesCwl
-                        ? "text-[var(--ui-text-green)]"
-                        : "text-[var(--ui-text-muted)]"
-                    )}
-                  >
-                    {participatesCwl ? t.ore.participating : t.ore.notParticipating}
-                  </span>
-                  <ParchmentSwitch checked={participatesCwl} />
+                  {opt.label}
                 </button>
-              </div>
-
-              {participatesCwl && (
-                <div className="space-y-3 pt-2 border-t border-[var(--ui-panel-border)]">
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs font-semibold text-[var(--ui-text-muted)] gap-2">
-                      <label htmlFor="cwl-wins-slider">{t.ore.cwlWinsLabel}</label>
-                      <span className="font-bold text-[var(--ui-text-main)] tabular-nums">
-                        {fmtTemplate(t.ore.warRecord, {
-                          wins: cwlWinCount,
-                          losses: cwlLosses,
-                        })}
-                      </span>
-                    </div>
-                    <input
-                      id="cwl-wins-slider"
-                      type="range"
-                      min="0"
-                      max={CWL_WAR_COUNT}
-                      step="1"
-                      value={cwlWinCount}
-                      onChange={(e) => setCwlWinCount(Number(e.target.value))}
-                      className="w-full min-h-[44px] cursor-pointer accent-[var(--ui-text-gold)] bg-transparent"
-                    />
-                  </div>
-
-                  <div className="ui-well p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-xs font-semibold text-[var(--ui-text-main)] tabular-nums">
-                        {fmtTemplate(t.ore.cwlWinLossPreview, {
-                          wins: cwlWinCount,
-                        })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowCwlEditor((v) => !v)}
-                        className="ui-pill min-h-[44px] px-3 py-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ui-text-main)] transition-colors cursor-pointer select-none"
-                      >
-                        <SlidersHorizontal
-                          size={13}
-                          className="text-[var(--ui-text-muted)]"
-                        />
-                        <span>
-                          {showCwlEditor
-                            ? isTr
-                              ? "Gizle"
-                              : "Hide"
-                            : isTr
-                            ? "Ödülü Düzenle"
-                            : "Edit Win Ore"}
-                        </span>
-                      </button>
-                    </div>
-
-                    <div className="text-xs text-[var(--ui-text-muted)] tabular-nums flex flex-wrap gap-x-3 gap-y-0.5">
-                      <span>
-                        {isTr ? "Galibiyet:" : "Win:"} (
-                        {fmtNum(cwlWinReward.shiny)}, {fmtNum(cwlWinReward.glowy)},{" "}
-                        {fmtNum(cwlWinReward.starry)})
-                      </span>
-                      <span>
-                        {isTr ? "Kayıp:" : "Loss:"} (
-                        {fmtNum(cwlLossReward.shiny)},{" "}
-                        {fmtNum(cwlLossReward.glowy)},{" "}
-                        {fmtNum(cwlLossReward.starry)})
-                      </span>
-                    </div>
-
-                    <div className="text-xs font-bold text-[var(--ui-text-gold)] tabular-nums">
-                      {isTr ? "Aylık CWL Toplamı:" : "Monthly CWL Total:"} +
-                      {fmtNum(cwlMonthlyIncome.shiny)} / +
-                      {fmtNum(cwlMonthlyIncome.glowy)} / +
-                      {fmtNum(cwlMonthlyIncome.starry)}
-                    </div>
-
-                    {showCwlEditor && (
-                      <div className="pt-2.5 border-t border-[var(--ui-panel-border)] grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        {cwlRewardFields.map((field) => (
-                          <div key={field.key} className="space-y-1">
-                            <label
-                              className={cn(
-                                "flex items-center gap-1.5 text-xs font-bold",
-                                ORE_STYLES[field.key].textClass
-                              )}
-                            >
-                              {renderOreIcon(field.key, "w-3.5 h-3.5")}
-                              <span>{field.label}</span>
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={field.value}
-                              onChange={(e) =>
-                                field.onChange(Math.max(0, Number(e.target.value) || 0))
-                              }
-                              aria-label={`${t.ore.cwlTitle} - ${field.label}`}
-                              className={inputBaseClass}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {showCwConflictWarning && (
-                <div className="ui-info flex items-start gap-2 p-3 text-[var(--ui-text-gold)] text-xs font-semibold leading-relaxed">
-                  <AlertTriangle
-                    size={15}
-                    className="text-[var(--ui-text-gold)] shrink-0 mt-0.5"
-                  />
-                  <span>{t.ore.cwlNote}</span>
-                </div>
-              )}
+              ))}
             </div>
 
-            {/* 5. Baskın Madalyası */}
-            <div className="p-4 sm:p-5">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={includeRaidMedals}
-                onClick={() => setIncludeRaidMedals((v) => !v)}
-                className="w-full min-h-[44px] flex items-center justify-between gap-3 text-left cursor-pointer select-none"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <SectionBadge num={5} />
-                    <span className="text-xs sm:text-sm font-bold text-[var(--ui-text-main)]">
-                      {t.ore.raidTitle}
-                    </span>
-                  </div>
-                  <span className="text-xs font-medium text-[var(--ui-text-muted)] block leading-relaxed pl-7">
-                    {t.ore.raidHint}
-                  </span>
-                </div>
-                <ParchmentSwitch checked={includeRaidMedals} />
-              </button>
-            </div>
-
-            {/* 6. Gelecek Epik Ekipman & Etkinlikler */}
-            <div className="p-4 sm:p-5 space-y-3">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={includeFutureEpics}
-                onClick={() => setIncludeFutureEpics((v) => !v)}
-                className="w-full min-h-[44px] flex items-start justify-between gap-3 text-left cursor-pointer select-none"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <SectionBadge num={6} />
-                    <span className="text-xs sm:text-sm font-bold text-[var(--ui-text-main)]">
-                      {t.ore.futureEpicTitle}
-                    </span>
-                    <span className="ui-pill text-[11px] font-bold px-2 py-0.5 text-orange-400">
-                      {isTr ? "+Hedef Maliyet" : "+Target Cost"}
-                    </span>
-                  </div>
-                  <span className="text-xs font-medium text-[var(--ui-text-muted)] block leading-relaxed pl-7">
-                    {t.ore.futureEpicHint}
-                  </span>
-                </div>
-                <div className="pt-0.5">
-                  <ParchmentSwitch checked={includeFutureEpics} />
-                </div>
-              </button>
-
-              {includeFutureEpics && (
-                <div className="pt-3 border-t border-[var(--ui-panel-border)] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs font-bold text-[var(--ui-text-green)] uppercase tracking-wide">
-                      {t.ore.eventRow} ({isTr ? "Gelir" : "Income"})
-                    </span>
-                    <span className="text-xs font-bold text-[var(--ui-text-green)] tabular-nums">
-                      +{fmtNum(singleEventOre.shiny)} / +
-                      {fmtNum(singleEventOre.glowy)} / +
-                      {fmtNum(singleEventOre.starry)}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={hasEventPass}
-                    onClick={() => setHasEventPass((v) => !v)}
-                    className="ui-well w-full min-h-[44px] flex items-center justify-between px-3 py-2 cursor-pointer gap-3 text-left transition-colors select-none"
-                  >
-                    <span className="text-xs font-semibold text-[var(--ui-text-main)]">
-                      {t.ore.eventPassTitle}
-                    </span>
-                    <ParchmentSwitch checked={hasEventPass} />
-                  </button>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={hasEventMedals}
-                    onClick={() => setHasEventMedals((v) => !v)}
-                    className="ui-well w-full min-h-[44px] flex items-center justify-between px-3 py-2 cursor-pointer gap-3 text-left transition-colors select-none"
-                  >
-                    <span className="text-xs font-semibold text-[var(--ui-text-main)]">
-                      {isTr
-                        ? "Etkinlik Madalyası Paketi (+600 I, +80 ★)"
-                        : "Event Medal Bundle (+600 Glowy, +80 â˜…)"}
-                    </span>
-                    <ParchmentSwitch checked={hasEventMedals} />
-                  </button>
-
-                  <p className="text-xs font-medium text-[var(--ui-text-muted)] leading-relaxed">
-                    {t.ore.eventPassHint}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Reset & Remove Player Actions */}
-            <div className="p-4 sm:p-5 flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleResetSettings}
-                className="ui-well min-h-[44px] px-3.5 py-2 text-[var(--ui-text-main)] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer select-none hover:border-[var(--ui-text-gold)]"
-              >
-                <RotateCcw size={14} className="text-[var(--ui-text-muted)]" />
-                <span>{t.ore.resetSim}</span>
-              </button>
-
-              {importedPlayer && onClearImportedPlayer && (
-                <button
-                  type="button"
-                  onClick={onClearImportedPlayer}
-                  className="game-btn-red min-h-[44px] px-3.5 py-2 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer select-none border"
-                >
-                  <X size={14} />
-                  <span>{isTr ? "Oyuncuyu Kaldır" : "Clear Player"}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* ==================================================================
-            SAÄ ALT (Desktop) / ÃœÃ‡ÃœNCÃœ (Mobile): GÃœNLÃœK VE PERÄ°YODÄ°K GELÄ°R
-            ================================================================== */}
-        <section className="order-3 lg:order-none lg:col-span-7 lg:col-start-6 lg:row-start-2 ui-panel overflow-hidden min-w-0">
-          <div className="ui-panel-header px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 min-w-0">
-              <CalendarDays
-                size={16}
-                className="text-[var(--ui-text-gold)] shrink-0"
-              />
-              <h3 className="font-game font-extrabold text-sm sm:text-base text-[var(--ui-text-main)] truncate">
-                {t.ore.dailyBreakdownTitle} (TH{thLevel})
-              </h3>
-            </div>
-            <span className="ui-pill px-2.5 py-1 text-xs font-bold text-[var(--ui-text-green)] tabular-nums shrink-0">
-              +{fmtNum(Math.round(estimated.dailyRates.shiny))} P / +
-              {fmtNum(Math.round(estimated.dailyRates.glowy))} I / +
-              {fmtDec(estimated.dailyRates.starry, 1)} Y {t.ore.perDay}
-            </span>
-          </div>
-
-          {/* Mobile Stacked Rows (< md) */}
-          <div className="md:hidden divide-y divide-[var(--ui-panel-border)]">
-            {visibleIncomeRows.map((row) => (
-              <div
-                key={row.id}
-                className={cn("p-4 space-y-2.5", row.dimmed && "opacity-55")}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2 min-w-0">
-                    <span
-                      className={cn(
-                        "w-2 h-2 rounded-full shrink-0 mt-1.5",
-                        row.dotClass
-                      )}
-                    />
-                    <span className="text-xs font-bold text-[var(--ui-text-main)] leading-snug">
-                      {row.label}
-                    </span>
-                  </div>
-                  <span
-                    className={cn(
-                      "px-2 py-0.5 text-[11px] font-bold shrink-0",
-                      row.cadenceClass
-                    )}
-                  >
-                    {row.cadence}
-                  </span>
-                </div>
-
-                <div className="ui-well grid grid-cols-3 gap-2 p-2.5 tabular-nums">
-                  <div>
-                    <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ui-text-muted)]">
-                      <ShinyOreIcon className="w-3 h-3" />
-                      <span>{t.ore.shiny}</span>
-                    </div>
-                    <div
-                      className={cn(
-                        "text-xs font-bold mt-0.5",
-                        row.shinyMuted
-                          ? "text-[var(--ui-text-muted)]"
-                          : "text-sky-400"
-                      )}
-                    >
-                      {row.shinyPrimary}
-                    </div>
-                    {row.shinySub && (
-                      <div className="text-[11px] text-[var(--ui-text-muted)]">
-                        {row.shinySub}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ui-text-muted)]">
-                      <GlowyOreIcon className="w-3 h-3" />
-                      <span>{t.ore.glowy}</span>
-                    </div>
-                    <div className="text-xs font-bold text-orange-400 mt-0.5">
-                      {row.glowyPrimary}
-                    </div>
-                    {row.glowySub && (
-                      <div className="text-[11px] text-[var(--ui-text-muted)]">
-                        {row.glowySub}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ui-text-muted)]">
-                      <StarryOreIcon className="w-3 h-3" />
-                      <span>{t.ore.starry}</span>
-                    </div>
-                    <div className="text-xs font-bold text-amber-400 mt-0.5">
-                      {row.starryPrimary}
-                    </div>
-                    {row.starrySub && (
-                      <div className="text-[11px] text-[var(--ui-text-muted)]">
-                        {row.starrySub}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {/* Mobile Total Summary Row */}
-            <div className="p-4 bg-[var(--game-dark-box-dark)] space-y-2 tabular-nums">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[var(--ui-text-main)]">
-                  {t.ore.totalDailyRow}
-                </span>
-                <span className="ui-pill px-2 py-0.5 text-[11px] font-bold text-[var(--ui-text-muted)]">
-                  {isTr ? "Sabit Hız" : "Base Daily"}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="text-xs font-extrabold text-sky-400">
-                  ~{fmtNum(estimated.dailyRates.shiny)} {t.ore.perDay}
-                </div>
-                <div className="text-xs font-extrabold text-orange-400">
-                  ~{fmtNum(estimated.dailyRates.glowy)} {t.ore.perDay}
-                </div>
-                <div className="text-xs font-extrabold text-amber-400">
-                  ~{fmtDec(estimated.dailyRates.starry, 1)} {t.ore.perDay}
-                </div>
+            {/* Preview of current event ore reward */}
+            <div className="ui-well px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[var(--ui-text-muted)]">
+                {isTr ? "Etkinlik Başına:" : "Per Event:"}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <OreBadge type="shiny" amount={`+${fmtNum(singleEventOre.shiny)}`} />
+                <OreBadge type="glowy" amount={`+${fmtNum(singleEventOre.glowy)}`} />
+                <OreBadge type="starry" amount={`+${fmtNum(singleEventOre.starry)}`} />
               </div>
             </div>
-          </div>
 
-          {/* Desktop / Tablet Compact Unified Table (>= md) */}
-          <div className="hidden md:block w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse tabular-nums">
-              <thead>
-                <tr className="bg-[var(--game-dark-box-dark)] border-b border-[var(--ui-panel-border)] text-[11px] font-bold text-[var(--ui-text-muted)] tracking-wide">
-                  <th className="py-2.5 pl-5 pr-2 text-[var(--ui-text-main)]">
-                    {t.ore.sourceCol}
-                  </th>
-                  <th className="py-2.5 px-2 whitespace-nowrap">
-                    <div className="flex items-center gap-1 text-sky-400">
-                      <ShinyOreIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t.ore.shiny}</span>
-                    </div>
-                  </th>
-                  <th className="py-2.5 px-2 whitespace-nowrap">
-                    <div className="flex items-center gap-1 text-orange-400">
-                      <GlowyOreIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t.ore.glowy}</span>
-                    </div>
-                  </th>
-                  <th className="py-2.5 px-2 whitespace-nowrap">
-                    <div className="flex items-center gap-1 text-amber-400">
-                      <StarryOreIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t.ore.starry}</span>
-                    </div>
-                  </th>
-                  <th className="py-2.5 pl-2 pr-5 text-right whitespace-nowrap">
-                    {isTr ? "Periyot" : "Cadence"}
-                  </th>
-                </tr>
-              </thead>
+            {eventType === "craft" && (
+              <div className="pt-0.5 divide-y divide-[var(--ui-panel-border)]/60">
+                <ToggleSwitch
+                  checked={hasEventPass}
+                  onChange={setHasEventPass}
+                  label={isTr ? "Craft Pass" : "Craft Pass"}
+                  sublabel={
+                    isTr
+                      ? "+12.000 Parlak, +600 Işıltılı, +115 Yıldızlı (Aralık 2026 wiki)"
+                      : "+12,000 Shiny, +600 Glowy, +115 Starry (Dec 2026 wiki)"
+                  }
+                />
+                <ToggleSwitch
+                  checked={includeFutureEpics}
+                  onChange={setIncludeFutureEpics}
+                  label={isTr ? "Yeni Ekipman Maliyeti Ekle" : "Add Future Equipment Cost"}
+                  sublabel={
+                    isTr
+                      ? "Her 2 ayda bir yeni Destansı (1→27) ekler"
+                      : "Adds 1 new Epic (Lv.1→27) every 2 months"
+                  }
+                />
+              </div>
+            )}
 
-              <tbody className="divide-y divide-[var(--ui-panel-border)] text-xs font-semibold text-[var(--ui-text-main)]">
-                {visibleIncomeRows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className={cn(
-                      "hover:bg-[var(--game-slot-bg-dark)] transition-colors",
-                      row.dimmed && "opacity-55"
-                    )}
-                  >
-                    <td className="py-2.5 pl-5 pr-2 align-top">
-                      <div className="flex items-start gap-2">
-                        <span
-                          className={cn(
-                            "w-2 h-2 rounded-full shrink-0 mt-1.5",
-                            row.dotClass
-                          )}
-                        />
-                        <span className="leading-snug">{row.label}</span>
-                      </div>
-                    </td>
+            {eventType === "medal" && (
+              <div className="pt-0.5 divide-y divide-[var(--ui-panel-border)]/60">
+                <ToggleSwitch
+                  checked={hasEventPass}
+                  onChange={setHasEventPass}
+                  label={isTr ? "Etkinlik Bileti (Pass)" : "Event Pass"}
+                  sublabel="+600 Glowy, +80 Starry"
+                />
+                <ToggleSwitch
+                  checked={hasEventMedals}
+                  onChange={setHasEventMedals}
+                  label={isTr ? "Madalyadan Ek Cevher" : "Event Medal Ores"}
+                  sublabel="+600 Glowy, +80 Starry"
+                />
+                <ToggleSwitch
+                  checked={includeFutureEpics}
+                  onChange={setIncludeFutureEpics}
+                  label={isTr ? "Yeni Ekipman Maliyeti Ekle" : "Add Future Equipment Cost"}
+                  sublabel={
+                    isTr
+                      ? "Her 2 ayda bir yeni Destansı (1→27) ekler"
+                      : "Adds 1 new Epic (Lv.1→27) every 2 months"
+                  }
+                />
+              </div>
+            )}
 
-                    <td
-                      className={cn(
-                        "py-2.5 px-2 font-bold align-top whitespace-nowrap",
-                        row.shinyMuted
-                          ? "text-[var(--ui-text-muted)] font-medium"
-                          : "text-sky-400"
-                      )}
-                    >
-                      {row.shinyPrimary}
-                      {row.shinySub && (
-                        <span className="text-[11px] font-medium text-[var(--ui-text-muted)] block">
-                          {row.shinySub}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-2.5 px-2 text-orange-400 font-bold align-top whitespace-nowrap">
-                      {row.glowyPrimary}
-                      {row.glowySub && (
-                        <span className="text-[11px] font-medium text-[var(--ui-text-muted)] block">
-                          {row.glowySub}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-2.5 px-2 text-amber-400 font-bold align-top whitespace-nowrap">
-                      {row.starryPrimary}
-                      {row.starrySub && (
-                        <span className="text-[11px] font-medium text-[var(--ui-text-muted)] block">
-                          {row.starrySub}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-2.5 pl-2 pr-5 text-right align-top whitespace-nowrap">
+            {eventType === "custom" && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-2">
+                  {(["shiny", "glowy", "starry"] as const).map((k) => (
+                    <label key={k} className="ui-well p-2 flex flex-col gap-1">
                       <span
                         className={cn(
-                          "px-2 py-0.5 text-[11px] font-bold inline-block",
-                          row.cadenceClass
+                          "text-[10px] font-bold flex items-center gap-1",
+                          ORE_STYLES[k].textClass
                         )}
                       >
-                        {row.cadence}
+                        {renderOreIcon(k, "w-3 h-3")}
+                        {t.ore[k]}
                       </span>
-                    </td>
-                  </tr>
-                ))}
+                      <input
+                        type="number"
+                        min={0}
+                        value={customEventOre[k]}
+                        onChange={(e) =>
+                          setCustomEventOre((prev) => ({
+                            ...prev,
+                            [k]: Math.max(0, Number(e.target.value) || 0),
+                          }))
+                        }
+                        className="bg-transparent text-xs font-extrabold text-[var(--ui-text-main)] tabular-nums focus:outline-none w-full"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <ToggleSwitch
+                  checked={includeFutureEpics}
+                  onChange={setIncludeFutureEpics}
+                  label={isTr ? "Yeni Ekipman Maliyeti Ekle" : "Add Future Equipment Cost"}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
-                {/* Footer Row: TOTAL DAILY RATE */}
-                <tr className="bg-[var(--game-dark-box-dark)] text-xs font-extrabold border-t border-[var(--ui-panel-border)]">
-                  <td className="py-3 pl-5 pr-2 text-[var(--ui-text-main)]">
-                    {t.ore.totalDailyRow}
+      {/* 4. Collapsible Income Breakdown */}
+      <div className="ui-panel overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowBreakdown((v) => !v)}
+          className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[var(--game-dark-box-dark)]/40 transition-colors"
+        >
+          <span className="text-sm font-extrabold text-[var(--ui-text-main)] flex items-center gap-2">
+            <Table className="w-4 h-4 text-[var(--ui-text-gold)]" />
+            {isTr ? "Aylık Gelir Dökümü" : "Monthly Income Breakdown"}
+          </span>
+          <ChevronDown
+            className={cn("w-4 h-4 text-[var(--ui-text-muted)] transition-transform", showBreakdown && "rotate-180")}
+          />
+        </button>
+
+        {showBreakdown && (
+          <div className="px-4 pb-4 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-[var(--ui-text-muted)] border-b border-[var(--ui-panel-border)]">
+                  <th className="py-2 text-left font-bold">{isTr ? "Kaynak" : "Source"}</th>
+                  <th className="py-2 text-right font-bold text-sky-400">{t.ore.shiny}</th>
+                  <th className="py-2 text-right font-bold text-orange-400">{t.ore.glowy}</th>
+                  <th className="py-2 text-right font-bold text-amber-400">{t.ore.starry}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--ui-panel-border)]/50 tabular-nums">
+                <tr>
+                  <td className="py-2 font-semibold text-[var(--ui-text-main)]">
+                    {isTr ? `Yıldız Bonusu (TH${thLevel})` : `Star Bonus (TH${thLevel})`}
                   </td>
-                  <td className="py-3 px-2 text-sky-400 whitespace-nowrap">
-                    ~{fmtNum(estimated.dailyRates.shiny)} {t.ore.perDay}
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.star.shiny)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.star.glowy)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.star.starry)}</td>
+                </tr>
+                <tr>
+                  <td className="py-2 font-semibold text-[var(--ui-text-main)]">
+                    {isTr ? "Klan Savaşı (CW)" : "Clan Wars (CW)"}
                   </td>
-                  <td className="py-3 px-2 text-orange-400 whitespace-nowrap">
-                    ~{fmtNum(estimated.dailyRates.glowy)} {t.ore.perDay}
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.cw.shiny)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.cw.glowy)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.cw.starry)}</td>
+                </tr>
+                <tr>
+                  <td className="py-2 font-semibold text-[var(--ui-text-main)]">CWL</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.cwl.shiny)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.cwl.glowy)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.cwl.starry)}</td>
+                </tr>
+                <tr>
+                  <td className="py-2 font-semibold text-[var(--ui-text-main)]">
+                    {isTr ? "Baskın Madalyaları" : "Raid Medals"}
                   </td>
-                  <td className="py-3 px-2 text-amber-400 whitespace-nowrap">
-                    ~{fmtDec(estimated.dailyRates.starry, 1)} {t.ore.perDay}
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.raid.shiny)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.raid.glowy)}</td>
+                  <td className="py-2 text-right">{fmtDec(monthlyIncome.raid.starry, 1)}</td>
+                </tr>
+                <tr>
+                  <td className="py-2 font-semibold text-[var(--ui-text-main)]">
+                    {isTr ? "Etkinlikler" : "Events"}
                   </td>
-                  <td className="py-3 pl-2 pr-5 text-right whitespace-nowrap">
-                    <span className="ui-pill px-2 py-0.5 text-[11px] font-bold text-[var(--ui-text-muted)]">
-                      {isTr ? "Sabit Hız" : "Base Daily"}
-                    </span>
-                  </td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.events.shiny)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.events.glowy)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.events.starry)}</td>
+                </tr>
+                <tr className="font-extrabold text-[var(--ui-text-gold)] border-t border-[var(--ui-panel-border)]">
+                  <td className="py-2">{isTr ? "Toplam / Ay" : "Total / Month"}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.total.shiny)}</td>
+                  <td className="py-2 text-right">{fmtNum(monthlyIncome.total.glowy)}</td>
+                  <td className="py-2 text-right">{fmtDec(monthlyIncome.total.starry, 1)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-        </section>
-
-        {/* ==================================================================
-            ALT TAM GENÄ°ÅLÄ°K: Ä°Ã‡E AKTARILAN EKÄ°PMANLAR (Varsa)
-            ================================================================== */}
-        {importedPlayer && activeDeficitAndItems.items.length > 0 && (
-          <section className="order-4 lg:order-none lg:col-span-12 ui-panel overflow-hidden min-w-0">
-            <div className="ui-panel-header px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2 min-w-0">
-                <Swords
-                  size={16}
-                  className="text-[var(--ui-text-gold)] shrink-0"
-                />
-                <h2 className="font-game font-extrabold text-sm sm:text-base text-[var(--ui-text-main)] truncate">
-                  {importedPlayer.name} — {t.ore.equipRemainingTitle}
-                </h2>
-              </div>
-              <span className="ui-pill text-xs font-semibold px-2.5 py-0.5 text-[var(--ui-text-muted)] tabular-nums shrink-0">
-                {activeDeficitAndItems.items.length}{" "}
-                {isTr ? "Ekipman" : "Items"}
-              </span>
-            </div>
-
-            <div className="p-4 sm:p-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                {activeDeficitAndItems.items.map((item) => {
-                  const isItemMaxed = item.level >= item.targetLevel;
-                  return (
-                    <div
-                      key={item.name}
-                      className={cn(
-                        "ui-well p-3 flex flex-col justify-between gap-2.5",
-                        item.isLegendary
-                          ? "border-sky-400"
-                          : item.isEpic && "border-[var(--ui-text-gold)]"
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <UnitIcon
-                            name={item.name}
-                            size="xs"
-                            isEpic={item.isEpic || item.isLegendary}
-                          />
-                          <div className="min-w-0">
-                            <div className="text-xs sm:text-sm font-bold text-[var(--ui-text-main)] truncate">
-                              {item.name}
-                            </div>
-                            <span
-                              className={cn(
-                                "inline-block text-[11px] font-semibold px-1.5 py-0.5 mt-0.5",
-                                item.isLegendary
-                                  ? "bg-sky-500/20 text-sky-300 border border-sky-400/40 rounded"
-                                  : item.isEpic
-                                  ? ORE_STYLES.starry.pillClass
-                                  : ORE_STYLES.shiny.pillClass
-                              )}
-                            >
-                              {item.isLegendary
-                                ? isTr
-                                  ? "Efsanevi"
-                                  : "Legendary"
-                                : item.isEpic
-                                ? t.ore.epicRarity
-                                : t.ore.commonRarity}
-                            </span>
-                          </div>
-                        </div>
-
-                        <span
-                          className={cn(
-                            "ui-pill text-xs font-bold px-2 py-0.5 shrink-0 tabular-nums",
-                            isItemMaxed
-                              ? "text-[var(--ui-text-green)]"
-                              : item.isLegendary
-                              ? "text-sky-300"
-                              : item.isEpic
-                              ? "text-amber-400"
-                              : "text-[var(--ui-text-muted)]"
-                          )}
-                        >
-                          Lv.{item.level} â†’ {item.targetLevel}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-[var(--ui-panel-border)] flex-wrap">
-                        <OreBadge type="shiny" amount={item.shiny} />
-                        <OreBadge type="glowy" amount={item.glowy} />
-                        {item.isEpic || item.isLegendary ? (
-                          <OreBadge type="starry" amount={item.starry} />
-                        ) : (
-                          <span className="text-xs font-semibold text-[var(--ui-text-muted)] px-1.5 tabular-nums">
-                            —
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
         )}
       </div>
+
+      {/* 5. Collapsible Equipment Breakdown */}
+      {hasPlayer && (
+        <div className="ui-panel overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowEquipmentList((v) => !v)}
+            className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[var(--game-dark-box-dark)]/40 transition-colors"
+          >
+            <span className="text-sm font-extrabold text-[var(--ui-text-main)]">
+              {isTr
+                ? `Ekipman Listesi (${activeDeficitAndItems.items.length})`
+                : `Equipment List (${activeDeficitAndItems.items.length})`}
+            </span>
+            <ChevronDown
+              className={cn(
+                "w-4 h-4 text-[var(--ui-text-muted)] transition-transform",
+                showEquipmentList && "rotate-180"
+              )}
+            />
+          </button>
+
+          {showEquipmentList && (
+            <div className="p-4 pt-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+              {activeDeficitAndItems.items.map((item) => {
+                const isLegendary = item.rarity === "Legendary";
+                const isEpic = item.rarity === "Epic";
+                const isItemMaxed = item.level >= item.targetLevel;
+                return (
+                  <div
+                    key={item.name}
+                    className={cn(
+                      "ui-well p-3 flex flex-col justify-between gap-2",
+                      isLegendary
+                        ? "border-sky-400"
+                        : isEpic && "border-[var(--ui-text-gold)]"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <UnitIcon
+                          name={item.name}
+                          size="xs"
+                          isEpic={isEpic || isLegendary}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[var(--ui-text-main)] truncate">
+                            {item.name}
+                          </div>
+                          <span
+                            className={cn(
+                              "inline-block text-[10px] font-bold px-1.5 py-0.5 mt-0.5 rounded",
+                              isLegendary
+                                ? "bg-sky-500/20 text-sky-300 border border-sky-400/40"
+                                : isEpic
+                                ? ORE_STYLES.starry.pillClass
+                                : ORE_STYLES.shiny.pillClass
+                            )}
+                          >
+                            {isLegendary
+                              ? isTr
+                                ? "Efsanevi"
+                                : "Legendary"
+                              : isEpic
+                              ? t.ore.epicRarity
+                              : t.ore.commonRarity}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className={cn(
+                          "ui-pill text-[11px] font-bold px-2 py-0.5 shrink-0 tabular-nums",
+                          isItemMaxed
+                            ? "text-[var(--ui-text-green)]"
+                            : isLegendary
+                            ? "text-sky-300"
+                            : isEpic
+                            ? "text-amber-400"
+                            : "text-[var(--ui-text-muted)]"
+                        )}
+                      >
+                        Lv.{item.level} → {item.targetLevel}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-[var(--ui-panel-border)] flex-wrap">
+                      <OreBadge type="shiny" amount={item.shiny} />
+                      <OreBadge type="glowy" amount={item.glowy} />
+                      {isEpic || isLegendary ? (
+                        <OreBadge type="starry" amount={item.starry} />
+                      ) : (
+                        <span className="text-xs font-semibold text-[var(--ui-text-muted)] px-1.5">
+                          —
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -436,6 +436,36 @@ export function getLeagueTierByName(name: string | undefined | null): LeagueTier
 }
 
 // ---------------------------------------------------------------------------
+// 1b. Town Hall-Based Daily Star Bonus Ores (Official Wiki, Nov 2026+)
+// ---------------------------------------------------------------------------
+// Star Bonus ore rewards are now tied to Town Hall level rather than league.
+// Source: https://clashofclans.fandom.com/wiki/Star_Bonus
+// ---------------------------------------------------------------------------
+
+export const STAR_BONUS_ORE_BY_TH: Record<number, OreCost> = {
+  8:  { shiny: 480,  glowy: 33, starry: 1 },
+  9:  { shiny: 630,  glowy: 42, starry: 1 },
+  10: { shiny: 760,  glowy: 43, starry: 1 },
+  11: { shiny: 860,  glowy: 47, starry: 1 },
+  12: { shiny: 950,  glowy: 51, starry: 1 },
+  13: { shiny: 1050, glowy: 56, starry: 1 },
+  14: { shiny: 1100, glowy: 60, starry: 1 },
+  15: { shiny: 1200, glowy: 66, starry: 2 },
+  16: { shiny: 1300, glowy: 69, starry: 2 },
+  17: { shiny: 1400, glowy: 78, starry: 2 },
+  18: { shiny: 1500, glowy: 81, starry: 2 },
+  19: { shiny: 1600, glowy: 87, starry: 3 },
+};
+
+export function getStarBonusOreByTh(townHall: number): OreCost {
+  if (!townHall || townHall < 8) {
+    return { shiny: 0, glowy: 0, starry: 0 };
+  }
+  const clamped = Math.min(Math.max(Math.round(townHall), 8), 19);
+  return STAR_BONUS_ORE_BY_TH[clamped];
+}
+
+// ---------------------------------------------------------------------------
 // 2. Regular Clan War (CW)
 // ---------------------------------------------------------------------------
 export const DEFAULT_CW_WARS_MONTHLY = 14;
@@ -498,6 +528,55 @@ export const EPIC_FULL_MAX_COST: OreCost = computeEpicFullMaxCost();
 export const EVENT_FREE_PLAN_ORE: OreCost = { shiny: 5000, glowy: 400, starry: 0 };
 export const EVENT_PASS_EXTRA_ORE: OreCost = { shiny: 0, glowy: 600, starry: 80 };
 export const EVENT_MEDAL_EXTRA_ORE: OreCost = { shiny: 0, glowy: 600, starry: 80 };
+
+// ---------------------------------------------------------------------------
+// 5b. Craft Event (Dec 2026 Wiki) — Variable TH-Scaled Ore Rewards
+// ---------------------------------------------------------------------------
+// Source: https://clashofclans.fandom.com/wiki/Craft_Event
+// Guaranteed Free Track: 4,000 Shiny / 150 Glowy / 32 Starry
+//   + 3x Shiny Chest, 3x Glowy Chest, 2x Starry Chest (midpoints per TH below)
+// Craft Pass Extra Track: +12,000 Shiny / +600 Glowy / +115 Starry
+// ---------------------------------------------------------------------------
+
+export const CRAFT_EVENT_FREE_BASE_ORE: OreCost = { shiny: 4000, glowy: 150, starry: 32 };
+export const CRAFT_EVENT_PASS_EXTRA_ORE: OreCost = { shiny: 12000, glowy: 600, starry: 115 };
+export const CRAFT_EVENT_CHEST_COUNTS = { shiny: 3, glowy: 3, starry: 2 };
+
+export const CRAFT_EVENT_CHEST_AVG_BY_TH: Record<number, OreCost> = {
+  8:  { shiny: 200,  glowy: 20,  starry: 2 },
+  9:  { shiny: 250,  glowy: 25,  starry: 2 },
+  10: { shiny: 300,  glowy: 30,  starry: 3 },
+  11: { shiny: 350,  glowy: 35,  starry: 3 },
+  12: { shiny: 400,  glowy: 40,  starry: 4 },
+  13: { shiny: 500,  glowy: 50,  starry: 5 },
+  14: { shiny: 600,  glowy: 60,  starry: 6 },
+  15: { shiny: 700,  glowy: 70,  starry: 7 },
+  16: { shiny: 800,  glowy: 80,  starry: 8 },
+  17: { shiny: 900,  glowy: 90,  starry: 9 },
+  18: { shiny: 1000, glowy: 100, starry: 10 },
+  19: { shiny: 1100, glowy: 110, starry: 11 },
+};
+
+export function computeCraftEventOre(
+  townHall: number,
+  hasCraftPass: boolean = false
+): OreCost {
+  const clamped = Math.min(Math.max(Math.round(townHall || 18), 8), 19);
+  const chestAvg = CRAFT_EVENT_CHEST_AVG_BY_TH[clamped];
+  const shiny =
+    CRAFT_EVENT_FREE_BASE_ORE.shiny +
+    chestAvg.shiny * CRAFT_EVENT_CHEST_COUNTS.shiny +
+    (hasCraftPass ? CRAFT_EVENT_PASS_EXTRA_ORE.shiny : 0);
+  const glowy =
+    CRAFT_EVENT_FREE_BASE_ORE.glowy +
+    chestAvg.glowy * CRAFT_EVENT_CHEST_COUNTS.glowy +
+    (hasCraftPass ? CRAFT_EVENT_PASS_EXTRA_ORE.glowy : 0);
+  const starry =
+    CRAFT_EVENT_FREE_BASE_ORE.starry +
+    chestAvg.starry * CRAFT_EVENT_CHEST_COUNTS.starry +
+    (hasCraftPass ? CRAFT_EVENT_PASS_EXTRA_ORE.starry : 0);
+  return { shiny, glowy, starry };
+}
 
 export function computeSingleEventOre(
   hasEventPass: boolean = false,
